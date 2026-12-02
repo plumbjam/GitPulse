@@ -299,12 +299,9 @@ export const useGitPulseStore = create<GitPulseState>((set, get) => ({
     )
     const loadingIdentityDatasets = [...baseIdentityDatasets, loadingDataset]
 
-    // Keep the demo's calendar and player intact while the first real lookup is pending.
+    // Leave the playable calendar alone until the lookup succeeds.
     set({
       identityDatasets: loadingIdentityDatasets,
-      dataset: replacingDemo
-        ? currentState.dataset
-        : mergeIdentityDatasets(loadingIdentityDatasets, { mode: 'live' }),
       isFetching: true,
       fetchError: undefined,
       contributionFetchError: undefined,
@@ -363,11 +360,24 @@ export const useGitPulseStore = create<GitPulseState>((set, get) => ({
         dataset === loadingDataset ? resolvedDataset : dataset,
       )
 
+      const isFetching = nextIdentityDatasets.some(
+        (dataset) => dataset.identity.status === 'loading',
+      )
+      const identityErrors = buildIdentityErrors(nextIdentityDatasets)
+      if (resolvedDataset.identity.status === 'error') {
+        return {
+          identityDatasets: nextIdentityDatasets,
+          isFetching,
+          fetchError: resolvedDataset.identity.errorMessage,
+          identityErrors,
+        }
+      }
+
       return {
         identityDatasets: nextIdentityDatasets,
         dataset: mergeIdentityDatasets(nextIdentityDatasets, { mode: 'live' }),
-        isFetching: nextIdentityDatasets.some((dataset) => dataset.identity.status === 'loading'),
-        fetchError: resolvedDataset.identity.errorMessage,
+        isFetching,
+        fetchError: undefined,
         draftUsername:
           resolvedDataset.identity.status === 'success' &&
           getGitHubUsernameKey(state.draftUsername) === usernameKey
@@ -377,7 +387,7 @@ export const useGitPulseStore = create<GitPulseState>((set, get) => ({
         activeAudioStepIndex: null,
         activeAudioDate: undefined,
         contributionFetchError,
-        identityErrors: buildIdentityErrors(nextIdentityDatasets),
+        identityErrors,
       }
     })
   },

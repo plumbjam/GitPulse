@@ -187,7 +187,7 @@ function buildContributionCalendar(identityDatasets: GitPulseIdentityDataset[]) 
   return mergeContributionCalendars(contributionCalendars)
 }
 
-function buildLanguageStats(repos: GitPulseRepo[]): GitPulseLanguageStat[] {
+export function buildLanguageStats(repos: GitPulseRepo[]): GitPulseLanguageStat[] {
   const languageMap = new Map<
     string,
     {

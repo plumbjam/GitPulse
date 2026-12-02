@@ -168,6 +168,26 @@ describe('demo to public activity', () => {
     useGitPulseStore.setState(initialState, true)
   })
 
+  it('keeps an existing live calendar and playback when another lookup fails', async () => {
+    const alice = normaliseGitHubIdentityDataset(createFixtureGitHubIdentityAlice())
+    const playing = mergeIdentityDatasets([alice])
+    useGitPulseStore.setState({ dataset: playing, identityDatasets: [alice], isAudioPlaying: true })
+    vi.mocked(fetchGitHubIdentityDataset).mockResolvedValueOnce({
+      status: 'error',
+      username: 'bob',
+      error: new GitHubClientError({ code: 'rate_limited' }),
+    })
+
+    await useGitPulseStore.getState().fetchAndAddIdentity('bob')
+
+    expect(useGitPulseStore.getState().dataset).toBe(playing)
+    expect(useGitPulseStore.getState()).toMatchObject({
+      isAudioPlaying: true,
+      isFetching: false,
+      fetchError: 'GitHub rate limit reached. Try again later.',
+    })
+  })
+
   it('keeps the playing demo through a pending lookup and a rate limit, then replaces it on success', async () => {
     const demo = useGitPulseStore.getState().dataset
     const pending = deferred<GitHubIdentityFetchResult>()
