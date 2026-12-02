@@ -12,6 +12,8 @@ import { createInstrumentRack, disposeInstrumentRack, setMasterVolume } from './
 import type { GitPulseInstrumentRack } from './instruments'
 import { mapVolumePercentToDecibels } from './musicMapping'
 
+type NoteDuration = number | '32n' | '16n' | '8n' | '4n' | '2n'
+
 type ToneModule = typeof import('tone')
 type ToneDrawScheduler = {
   schedule?: (callback: () => void, time: number) => void
@@ -50,20 +52,21 @@ export class GitPulseAudioEngine {
   }
 
   async play(pattern: GitPulseAudioPattern, options: PlayOptions) {
-    const Tone = await this.loadTone()
-
+    this.pause()
+    const playbackToken = this.playbackToken
     this.currentBpm = pattern.bpm
     this.currentVolume = options.volume
 
+    const Tone = await this.loadTone()
+    this.assertCurrentPlayback(playbackToken)
     await Tone.start()
-    this.pause()
-    const playbackToken = this.playbackToken
-    await this.ensureInstrumentRack(pattern.mood)
-    if (playbackToken !== this.playbackToken) throw new Error('Playback was cancelled')
+    await this.ensureInstrumentRack(pattern.mood, playbackToken)
+    this.assertCurrentPlayback(playbackToken)
+
+    this.applyBpm(true)
     this.visualTimeline.start()
-    this.applyBpm()
     this.applyVolume()
-    this.schedulePattern(
+    const offset = this.schedulePattern(
       pattern,
       {
         startStepIndex: options.startStepIndex ?? 0,
@@ -73,7 +76,7 @@ export class GitPulseAudioEngine {
       playbackToken,
     )
 
-    Tone.Transport.start()
+    Tone.Transport.start(undefined, offset)
   }
 
   async previewSoundRole(
@@ -84,14 +87,17 @@ export class GitPulseAudioEngine {
     },
   ) {
     if (this.isPaused()) throw new Error('Resume playback or press Stop before previewing sounds.')
+    const playbackToken = this.playbackToken
     const Tone = await this.loadTone()
+    this.assertCurrentPlayback(playbackToken)
 
     if (options?.volume !== undefined) {
       this.currentVolume = options.volume
     }
 
     await Tone.start()
-    await this.ensureInstrumentRack(mood)
+    await this.ensureInstrumentRack(mood, playbackToken)
+    this.assertCurrentPlayback(playbackToken)
     this.applyVolume()
 
     this.triggerSoundRole(soundRole, Tone.now(), {
@@ -175,20 +181,27 @@ export class GitPulseAudioEngine {
     return this.tonePromise
   }
 
-  private async ensureInstrumentRack(mood: GitPulseAudioMood) {
+  private async ensureInstrumentRack(mood: GitPulseAudioMood, playbackToken: number) {
     const Tone = await this.loadTone()
+    this.assertCurrentPlayback(playbackToken)
+    if (this.instrumentRack) return
 
-    if (this.instrumentRack) {
-      return this.instrumentRack
-    }
-
-    this.instrumentRack = await createInstrumentRack(Tone, {
+    const rack = await createInstrumentRack(Tone, {
       mood,
       volumeDb: mapVolumePercentToDecibels(this.currentVolume),
     })
-    gitPulseAudioAnalyser.attach(Tone, this.instrumentRack.limiter)
+    if (playbackToken !== this.playbackToken || this.instrumentRack) {
+      disposeInstrumentRack(rack)
+      this.assertCurrentPlayback(playbackToken)
+      return
+    }
 
-    return this.instrumentRack
+    this.instrumentRack = rack
+    gitPulseAudioAnalyser.attach(Tone, rack.limiter)
+  }
+
+  private assertCurrentPlayback(playbackToken: number) {
+    if (playbackToken !== this.playbackToken) throw new Error('Playback was cancelled')
   }
 
   private schedulePattern(
@@ -208,18 +221,15 @@ export class GitPulseAudioEngine {
     const finalStepIndex = Math.max(0, pattern.steps.length - 1)
     const startStepIndex = clampStepIndex(position.startStepIndex, finalStepIndex)
     const loopStartStepIndex = clampStepIndex(position.loopStartStepIndex, finalStepIndex)
-    const stepDuration = Tone.Time('4n').toSeconds()
-    const startOffset = startStepIndex * stepDuration
-    const loopStart = loopStartStepIndex * stepDuration
-    const loopEnd = pattern.steps.length * stepDuration
-
+    // Calendar positions are quarter-note ticks. They stay on the same day when BPM changes.
+    const atDay = (index: number) => `${index * Tone.Transport.PPQ}i`
     Tone.Transport.loop = true
-    Tone.Transport.loopStart = loopStart
-    Tone.Transport.loopEnd = loopEnd
-    Tone.Transport.seconds = startOffset
+    Tone.Transport.loopStart = atDay(loopStartStepIndex)
+    Tone.Transport.loopEnd = atDay(pattern.steps.length)
 
     this.sequence = new Tone.Sequence(
       (time, step) => {
+        if (playbackToken !== this.playbackToken) return
         this.triggerStep(time, step)
         this.scheduleStepCallback(time, step, onStep, playbackToken)
       },
@@ -227,6 +237,7 @@ export class GitPulseAudioEngine {
       '4n',
     )
     this.sequence.start(0)
+    return atDay(startStepIndex)
   }
 
   private scheduleStepCallback(
@@ -262,6 +273,19 @@ export class GitPulseAudioEngine {
       return
     }
 
+    if (step.arrangement) {
+      const beatDuration = this.tone.Time('4n').toSeconds()
+      for (const event of step.arrangement) {
+        const attackTime = time + event.offset * beatDuration
+        const duration = event.duration * beatDuration
+        if ('notes' in event) {
+          this.triggerPitched(event.voice, event.notes, duration, attackTime, event.velocity)
+        } else {
+          this.triggerNoise(event.voice, duration, attackTime, event.velocity)
+        }
+      }
+      return
+    }
     if (step.soundRole) {
       this.triggerSoundRole(step.soundRole, time, step)
       return
@@ -405,15 +429,15 @@ export class GitPulseAudioEngine {
   }
 
   private triggerPitched(
-    instrument: 'kick' | 'bass' | 'lead',
+    instrument: 'kick' | 'bass' | 'lead' | 'pad',
     notes: string | string[],
-    duration: '32n' | '16n' | '8n' | '4n' | '2n',
+    duration: NoteDuration,
     time: number,
     velocity: number,
   ) {
     if (!this.instrumentRack) return
-    if (instrument === 'lead')
-      this.instrumentRack.lead.triggerAttackRelease(notes, duration, time, velocity)
+    if (instrument === 'lead' || instrument === 'pad')
+      this.instrumentRack[instrument].triggerAttackRelease(notes, duration, time, velocity)
     else
       this.instrumentRack[instrument].triggerAttackRelease(
         Array.isArray(notes) ? notes[0] : notes,
@@ -426,7 +450,7 @@ export class GitPulseAudioEngine {
 
   private triggerNoise(
     instrument: 'snare' | 'hats',
-    duration: '32n' | '16n' | '8n',
+    duration: NoteDuration,
     time: number,
     velocity: number,
   ) {
@@ -435,12 +459,16 @@ export class GitPulseAudioEngine {
     this.visualTimeline.schedule(time, velocity)
   }
 
-  private applyBpm() {
-    if (!this.tone) {
-      return
-    }
+  private applyBpm(immediate = false) {
+    if (!this.tone) return
+    const bpm = this.tone.Transport.bpm
+    if (immediate) bpm.value = this.currentBpm
+    else bpm.rampTo(this.currentBpm, 0.05)
 
-    this.tone.Transport.bpm.rampTo(this.currentBpm, 0.05)
+    const echo = this.instrumentRack?.delay.delayTime
+    const dottedEighthSeconds = (60 / this.currentBpm) * 0.75
+    if (echo && immediate) echo.value = dottedEighthSeconds
+    else echo?.rampTo(dottedEighthSeconds, 0.05)
   }
 
   private applyVolume() {

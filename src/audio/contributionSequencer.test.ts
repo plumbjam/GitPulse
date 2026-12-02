@@ -132,7 +132,32 @@ describe('contribution sequencer', () => {
       hat: false,
       accent: false,
       soundRole: undefined,
+      arrangement: undefined,
     })
+  })
+
+  it('starts the harmonic phrase on the first active day and grows layers with activity', () => {
+    const matches = [0, 0, 1, 0, 5, 12, 12, 12]
+    const calendar = createCalendar(
+      createContributionDays('2026-05-01', matches.length, (index) => matches[index]),
+    )
+    const settings = { mood: 'futuristic' } as const
+    const { steps } = createAudioPatternFromCalendar(calendar, settings)
+    expect(steps).toEqual(createAudioPatternFromCalendar(calendar, settings).steps)
+    expect(steps[2].arrangement).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ voice: 'bass', notes: 'A2', offset: 0 }),
+        expect.objectContaining({ voice: 'lead', offset: 0 }),
+      ]),
+    )
+    expect(steps[3].arrangement).toBeUndefined()
+    expect(steps[4].arrangement?.length).toBeGreaterThan(steps[2].arrangement!.length)
+    expect(steps[5].arrangement?.length).toBeGreaterThan(steps[4].arrangement!.length)
+    expect(steps[6].arrangement).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ voice: 'pad', notes: ['F3', 'A3', 'C4', 'E4'] }),
+      ]),
+    )
   })
 
   it('attaches mood sound roles for active intensity steps', () => {
@@ -153,6 +178,7 @@ describe('contribution sequencer', () => {
       },
     })
 
+    expect(pattern.steps.every((step) => step.arrangement === undefined)).toBe(true)
     expect(pattern.steps.map((step) => step.soundRole)).toEqual([
       'soft-kick',
       'bass-note',

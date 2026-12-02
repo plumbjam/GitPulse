@@ -337,14 +337,14 @@ Stage 3 maps normalized contribution data into a deterministic Tone.js loop with
 - preserve zero-contribution days and fill missing dates inside the selected range with zero-contribution days;
 - map one contribution day to one sequencer step;
 - each bar contains 4 quarter-note steps, so each step represents one day.
-- calculate loop bars with `Math.ceil(stepCount / 4)`.
+- calculate loop bars with `Math.ceil(stepCount / 4)`;
+- use quarter-note ticks for the current cue and both loop boundaries so they stay on the same days when the tempo changes.
 
 ### Playback visual alignment
 
 - `useAudioPattern` should provide the shared pattern used by playback UI and the Tone runtime;
 - the contribution media bar renders the same ordered steps that are passed to the audio engine;
-- Stage 3.3A.2 presents the contribution grid and media bar as the primary working centrepiece above the Stage 4.1 idle signal visual field;
-- the app uses Sora typography with the GitPulse logo/icon assets and CSS-only cyan, blue, violet, and magenta atmosphere;
+- the preview pairs the heartbeat monitor and Play control on the first screen, with the contribution grid and timeline beneath the account lookup;
 - the default loop/reset start is the first audio step where `contributionCount > 0` or `intensity > 0`;
 - if every step is quiet, the default loop/reset start is step `0`;
 - clicking a media segment or contribution grid tile cues the current playhead without changing the loop/reset start or autoplaying;
@@ -413,6 +413,14 @@ Stage 3.3B adds the Pulse Mixer:
   move the playhead, or change the active media step;
 - other moods currently reuse the Futuristic instrument implementation while keeping their own
   configurable mappings and BPM defaults.
+
+### Futuristic arrangement
+
+The default Futuristic parts follow a four-bar progression in A minor, beginning on the first active day. Each active day plays a note from the recurring motif. Denser activity brings in bass, kick, offbeat hats and backbeat snare. Chords enter on the first moderately active beat in a bar, and the busiest days can add a syncopated bass note and a melodic answer.
+
+The arrangement keeps quiet days in the calendar without starting new notes on them. Existing releases and echoes can carry into a rest. The Pulse Mixer replaces an intensity’s arranged part when a different sound is selected. Preview buttons audition the chosen sound on its own.
+
+The synth palette combines a centred octave-down sine with detuned saw bass, light saturation on the bass and square-wave lead, and filtered saw pads widened by stereo chorus. The kick, drum timing, note pattern, tempo and data mapping are unchanged from the approved cadence.
 
 ### Mood and tempo behavior
 

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { start, Transport } from 'tone'
 import type { AudioPatternStep, GitPulseAudioPattern, SoundRole } from './audio.types'
 import { SOUND_ROLE_LABELS } from './musicMapping'
 import { GitPulseAudioEngine } from './audioEngine'
-import { disposeInstrumentRack } from './instruments'
+import { createInstrumentRack, disposeInstrumentRack } from './instruments'
 
 const runtime = vi.hoisted(() => {
   const hits: { time: number; velocity: number }[] = []
@@ -21,10 +22,12 @@ const runtime = vi.hoisted(() => {
     draws: [] as { callback: () => void; time: number }[],
     rack: {
       master: { mute: false },
+      delay: { delayTime: { value: 0, rampTo: vi.fn() } },
       limiter: {},
       kick: voice(),
       bass: voice(),
       lead: voice(),
+      pad: voice(),
       snare: voice(true),
       hats: voice(true),
     },
@@ -39,11 +42,15 @@ vi.mock('tone', () => ({
     toSeconds: () => (60 / runtime.bpm) * ({ '4n': 1, '8n': 0.5, '16n': 0.25 }[duration] ?? 1),
   }),
   Transport: {
+    PPQ: 192,
     start: vi.fn(),
     stop: vi.fn(),
     cancel: vi.fn(),
     seconds: 0,
     bpm: {
+      set value(bpm: number) {
+        runtime.bpm = bpm
+      },
       rampTo: (bpm: number) => {
         runtime.bpm = bpm
       },
@@ -63,7 +70,7 @@ vi.mock('tone', () => ({
 }))
 vi.mock('./audioAnalyser', () => ({ gitPulseAudioAnalyser: { attach: vi.fn(), dispose: vi.fn() } }))
 vi.mock('./instruments', () => ({
-  createInstrumentRack: async () => runtime.rack,
+  createInstrumentRack: vi.fn(async () => runtime.rack),
   setMasterVolume: vi.fn(),
   disposeInstrumentRack: vi.fn(),
 }))
@@ -164,6 +171,67 @@ describe('audio engine visual scheduling', () => {
     runtime.sequence!(10.1, step)
     runtime.now = 10.1
     expect(engine.getVisualFrame().readings).toHaveLength(1)
+    engine.dispose()
+  })
+
+  it('starts at the requested day and retains tick-based loop points across BPM changes', async () => {
+    const steps = Array.from({ length: 365 }, (_, index) => ({ ...step, index }))
+    const engine = new GitPulseAudioEngine()
+    await engine.play(
+      { ...pattern, bpm: 118, steps },
+      { volume: 50, startStepIndex: 208, loopStartStepIndex: 2 },
+    )
+    expect(Transport.start).toHaveBeenCalledWith(undefined, '39936i')
+    expect(Transport.loopStart).toBe('384i')
+    expect(Transport.loopEnd).toBe('70080i')
+    expect(runtime.bpm).toBe(118)
+    engine.setBpm(145)
+    expect(runtime.bpm).toBe(145)
+    expect(runtime.rack.delay.delayTime.rampTo).toHaveBeenLastCalledWith(45 / 145, 0.05)
+    expect(Transport.loopEnd).toBe('70080i')
+    engine.dispose()
+  })
+
+  it('cancels a cold Play stopped before the browser audio context resumes', async () => {
+    const engine = new GitPulseAudioEngine()
+    let resumed!: () => void
+    vi.mocked(start).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resumed = resolve
+      }),
+    )
+    const play = engine.play(pattern, { volume: 50 })
+    const cancelled = expect(play).rejects.toThrow('Playback was cancelled')
+    await vi.waitFor(() => expect(start).toHaveBeenCalled())
+    engine.stop()
+    resumed()
+    await cancelled
+    expect(createInstrumentRack).not.toHaveBeenCalled()
+    expect(Transport.start).not.toHaveBeenCalled()
+  })
+
+  it('uses actual arranged attacks for the heartbeat and the beat boundary for the day', async () => {
+    const engine = new GitPulseAudioEngine()
+    const onStep = vi.fn()
+    const arranged: AudioPatternStep = {
+      ...step,
+      arrangement: [
+        { voice: 'pad', notes: ['A3', 'C4', 'E4'], offset: 0, duration: 0.6, velocity: 0.5 },
+        { voice: 'lead', notes: 'E5', offset: 0, duration: 0.35, velocity: 0.6 },
+        { voice: 'hats', offset: 0.55, duration: 0.14, velocity: 0.4 },
+      ],
+    }
+    await engine.play({ ...pattern, steps: [arranged] }, { volume: 50, onStep })
+    const initial = engine.getVisualFrame().time
+    runtime.sequence!(1, arranged)
+    expect(runtime.hits.map((hit) => hit.time)).toEqual([1, 1, 1.275])
+    expect(runtime.draws[0].time).toBe(1)
+    runtime.now = 1
+    runtime.draws[0].callback()
+    expect(onStep).toHaveBeenCalledWith(0, arranged)
+    expect(engine.getVisualFrame().readings).toHaveLength(1)
+    runtime.now = 1.28
+    expect(engine.getVisualFrame().readings[0].time).toBeCloseTo(initial + 1.275)
     engine.dispose()
   })
 

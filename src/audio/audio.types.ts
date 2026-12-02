@@ -30,6 +30,15 @@ export type MoodSoundMapping = Record<ActivityIntensityKey, SoundRole>
 
 export type SoundMappingsByMood = Record<GitPulseAudioMood, MoodSoundMapping>
 
+type AudioEventTiming = { offset: number; duration: number; velocity: number }
+
+// Offsets and durations are in beats so the arrangement follows the transport BPM.
+export type AudioPatternEvent = AudioEventTiming &
+  (
+    | { voice: 'kick' | 'bass' | 'lead' | 'pad'; notes: string | string[] }
+    | { voice: 'snare' | 'hats' }
+  )
+
 export type AudioPatternStep = {
   index: number
   bar: number
@@ -42,6 +51,7 @@ export type AudioPatternStep = {
   hat: boolean
   accent: boolean
   soundRole?: SoundRole
+  arrangement?: AudioPatternEvent[]
   bassNote?: string
   leadNote?: string
   velocity: number

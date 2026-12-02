@@ -8,7 +8,10 @@ import type {
 import { getContributionIntensity } from '@/github/githubContributionMerge'
 import type { GitPulseAudioMood, GitPulseAudioPattern, MoodSoundMapping } from './audio.types'
 import { AUDIO_STEPS_PER_BAR } from './moods'
+import { arrangeFuturisticDay } from './futuristicArrangement'
 import {
+  DEFAULT_FUTURISTIC_SOUND_MAPPING,
+  mapIntensityToActivityKey,
   mapBassNoteForStep,
   mapIntensityToRhythmFlags,
   mapLeadNoteForStep,
@@ -101,12 +104,21 @@ export function createAudioPatternFromCalendar(
   })
   const peakContributionCount = calculatePeakContributionCount(selectedDays)
   const bpm = resolvePatternBpm(options.mood, options.bpm)
+  const firstActiveIndex = findFirstActiveStepIndex(selectedDays)
   const steps = selectedDays.map((day, index) => {
     const soundRole = resolveSoundRoleForIntensity(day.intensity, options.soundMapping)
     const rhythm = soundRole
       ? mapSoundRoleToRhythmFlags(soundRole)
       : mapIntensityToRhythmFlags(day.intensity)
 
+    const velocity = mapStepVelocity(day.intensity, day.contributionCount, peakContributionCount)
+    const intensityKey = mapIntensityToActivityKey(day.intensity)
+    const arrangement =
+      options.mood === 'futuristic' &&
+      intensityKey &&
+      soundRole === DEFAULT_FUTURISTIC_SOUND_MAPPING[intensityKey]
+        ? arrangeFuturisticDay(selectedDays, index, firstActiveIndex, velocity)
+        : undefined
     return {
       index,
       bar: Math.floor(index / AUDIO_STEPS_PER_BAR) + 1,
@@ -119,9 +131,10 @@ export function createAudioPatternFromCalendar(
       hat: rhythm.hat,
       accent: rhythm.accent,
       soundRole,
+      arrangement,
       bassNote: mapBassNoteForStep(options.mood, index, day.intensity, day.contributionCount),
       leadNote: mapLeadNoteForStep(options.mood, index, day.intensity, day.contributionCount),
-      velocity: mapStepVelocity(day.intensity, day.contributionCount, peakContributionCount),
+      velocity,
       sourceUsernames: [...day.sourceUsernames],
       dataSource: day.dataSource,
     }

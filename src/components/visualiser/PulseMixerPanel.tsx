@@ -64,8 +64,9 @@ export function PulseMixerPanel() {
       {isOpen ? (
         <div className="space-y-4 border-t border-white/10 px-3 pb-3 pt-1">
           <p className="text-xs leading-5 text-muted-foreground">
-            Tune how activity intensity becomes sound. Current GitPulse data is intensity-based, not
-            commit, pull request, or issue-specific.
+            {mood === 'futuristic'
+              ? 'Futuristic layers a groove at the default settings. Choose a different sound to replace that intensity’s part. Preview auditions the selected sound.'
+              : 'Choose the sound that each level of activity plays.'}
           </p>
 
           <div className="grid gap-3">

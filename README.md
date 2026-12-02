@@ -12,6 +12,8 @@ GitPulse is an open-source creative web app that turns one or more GitHub identi
 
 The Futuristic demo opens ready to play. **Play demo** starts the sound and live heartbeat. Enter a public GitHub username to replace the demo with estimated activity from recent public repo pushes. Add more usernames to hear their activity together, or choose **Return to demo** to switch back.
 
+Futuristic builds a melody over a four-bar chord progression with driven bass, a detuned synth lead and wide chorus pads. Quiet days hold their place as rests. Higher activity brings in more of the bass, drums and harmony. The same calendar and settings reproduce the same arrangement.
+
 Use the arrow keys to move between days in the contribution grid or audio timeline, then press Enter to cue a day. The public preview uses demo and estimated activity. Local OAuth development is opt-in in the [setup guide](docs/OAUTH_SETUP.md).
 
 ![GitPulse demo with its heartbeat monitor and Play demo button](public/gitpulse-preview.jpg)
