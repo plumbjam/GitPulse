@@ -16,6 +16,8 @@ GitPulse turns GitHub activity into music and a live heartbeat. [Try the live de
 
 The public preview uses GitHub's unauthenticated REST API. Each repository's latest push timestamp contributes to the estimate, so it differs from GitHub's contribution calendar. The public site uses the bundled demo and public lookup with authentication disabled. An [optional local OAuth setup](docs/OAUTH_SETUP.md) can load contribution-calendar counts for development. [Data sources and music mapping](docs/DATA_AND_MAPPING_SPEC.md)
 
+A first username lookup uses at most two GitHub requests. Repeat lookups reuse fresh results for five minutes within the same page. The profile starts with each repository's listed primary language. Use **Load language details** to request more detail for a sample of recent repositories. If GitHub limits requests, GitPulse shows when to retry and keeps the current activity playable.
+
 ## Run locally
 
 Use Node.js 22. From the repository root:

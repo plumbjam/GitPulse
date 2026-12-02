@@ -22,6 +22,7 @@ import { useGitPulseStore } from '@/store/useGitPulseStore'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { PulseMixerPanel } from './PulseMixerPanel'
+import { formatActivityCount } from './activityLabels'
 import { moveTimelineFocus } from './timelineNavigation'
 import { useShallow } from 'zustand/react/shallow'
 import { MOOD_OPTIONS } from '@/domain/mood.types'
@@ -157,11 +158,13 @@ export function ContributionMediaBar({
           : pattern
             ? 'GitHub calendar'
             : 'No activity loaded'
+  const activitySource =
+    sourceMode ?? (pattern?.summary.source === 'approximate' ? 'approximate' : undefined)
   const playLabel = isAudioPlaying ? 'Pause' : sourceMode === 'demo' ? 'Play demo' : 'Play'
   const selectedMood = MOOD_OPTIONS.find((option) => option.value === mood)?.label ?? 'Futuristic'
   const nowLabel = isAudioPlaying ? 'Now playing' : 'Now cued'
   const nowStepText = activeStep
-    ? formatStepStatus(nowLabel, activeStep, displayStepIndex, patternStepCount)
+    ? formatStepStatus(nowLabel, activeStep, displayStepIndex, patternStepCount, activitySource)
     : `${nowLabel}: No audio pattern is ready yet.`
   const loopStartText = selectedStep
     ? `Loop start: First active day - Step ${selectedStepIndex + 1}/${patternStepCount} - ${formatSingleDate(
@@ -432,8 +435,8 @@ export function ContributionMediaBar({
                   >
                     <button
                       type="button"
-                      title={buildStepTitle(step, index)}
-                      aria-label={buildStepSelectionLabel(step, index)}
+                      title={buildStepTitle(step, index, activitySource)}
+                      aria-label={buildStepSelectionLabel(step, index, activitySource)}
                       aria-current={isPlayhead || undefined}
                       tabIndex={index === (focusedStep ?? playheadStepIndex) ? 0 : -1}
                       onFocus={() => setFocusedStep(index)}
@@ -598,34 +601,40 @@ function getMediaSegmentClassName(intensity: number) {
   return classNameByIntensity[intensity as keyof typeof classNameByIntensity]
 }
 
-function buildStepTitle(step: AudioPatternStep | undefined, index: number) {
+function buildStepTitle(
+  step: AudioPatternStep | undefined,
+  index: number,
+  source?: ContributionMediaBarProps['sourceMode'],
+) {
   if (!step) {
     return `Step ${index + 1}\nAwaiting contribution data`
   }
 
-  return `Step ${index + 1}\n${formatSingleDate(step.date)}\n${
-    step.contributionCount
-  } contributions\nBar ${step.bar}, beat ${step.beat}`
+  return `Step ${index + 1}\n${formatSingleDate(step.date)}\n${formatActivityCount(step.contributionCount, source)}\nBar ${step.bar}, beat ${step.beat}`
 }
 
-function buildStepSelectionLabel(step: AudioPatternStep | undefined, index: number) {
+function buildStepSelectionLabel(
+  step: AudioPatternStep | undefined,
+  index: number,
+  source?: ContributionMediaBarProps['sourceMode'],
+) {
   if (!step) {
     return `Select audio step ${index + 1}`
   }
 
-  return `Select audio step ${index + 1}: ${formatSingleDate(step.date)}, ${
-    step.contributionCount
-  } contributions`
+  return `Select audio step ${index + 1}: ${formatSingleDate(step.date)}, ${formatActivityCount(step.contributionCount, source)}`
 }
 
-function formatStepStatus(label: string, step: AudioPatternStep, index: number, stepCount: number) {
+function formatStepStatus(
+  label: string,
+  step: AudioPatternStep,
+  index: number,
+  stepCount: number,
+  source?: ContributionMediaBarProps['sourceMode'],
+) {
   return `${label}: Step ${index + 1}/${stepCount} - ${formatSingleDate(
     step.date,
-  )} - ${formatContributionCount(step.contributionCount)}`
-}
-
-function formatContributionCount(count: number) {
-  return `${count} ${count === 1 ? 'contribution' : 'contributions'}`
+  )} - ${formatActivityCount(step.contributionCount, source)}`
 }
 
 function formatStepCount(stepCount: number) {

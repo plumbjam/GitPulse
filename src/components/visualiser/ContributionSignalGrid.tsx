@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { GitPulseContributionCalendar, GitPulseContributionDay } from '@/domain/gitpulse.types'
 import { cn } from '@/lib-utils'
+import { formatActivityCount } from './activityLabels'
 import { moveTimelineFocus } from './timelineNavigation'
 
 type ContributionSignalGridProps = {
@@ -66,7 +67,6 @@ export function ContributionSignalGrid({
   }
 
   const activeDays = calendar.days.filter((day) => day.contributionCount > 0).length
-  const countLabel = calendar.dataSource === 'approximate' ? 'public repo pushes' : 'contributions'
 
   return (
     <section className="studio-section" aria-labelledby="contribution-grid-title">
@@ -77,14 +77,14 @@ export function ContributionSignalGrid({
             {calendar.dataSource === 'demo'
               ? 'Demo activity from two fictional GitHub profiles.'
               : calendar.dataSource === 'approximate'
-                ? 'Estimated activity from recent public repo pushes.'
+                ? 'Estimated repository activity based on recent public repository push dates.'
                 : calendar.dataSource === 'mixed'
                   ? 'Combined GitHub calendar and estimated activity.'
                   : 'GitHub contribution calendar.'}
           </p>
         </div>
         <p className="section-stat">
-          <strong>{calendar.totalContributions.toLocaleString('en-GB')}</strong> {countLabel} ·{' '}
+          <strong>{formatActivityCount(calendar.totalContributions, calendar.dataSource)}</strong> ·{' '}
           <strong>{activeDays}</strong> active days
         </p>
       </div>
@@ -189,15 +189,13 @@ function buildContributionTitle(day: GitPulseContributionDay) {
     .map(([username, count]) => `${username}: ${count}`)
     .join('\n')
 
-  return `${formatSingleDate(day.date)}\n${day.contributionCount} contributions\n${
-    breakdown || 'No per-identity contributions recorded'
+  return `${formatSingleDate(day.date)}\n${formatActivityCount(day.contributionCount, day.dataSource)}\n${
+    breakdown || 'No activity recorded for this day'
   }`
 }
 
 function buildContributionSelectionLabel(day: GitPulseContributionDay) {
-  return `Select contribution day ${formatSingleDate(day.date)}, ${
-    day.contributionCount
-  } contributions`
+  return `Select contribution day ${formatSingleDate(day.date)}, ${formatActivityCount(day.contributionCount, day.dataSource)}`
 }
 
 function getContributionCellClassName(intensity: number, isActive = false, isSelected = false) {

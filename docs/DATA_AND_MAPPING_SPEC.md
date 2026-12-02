@@ -2,9 +2,9 @@
 
 ## Preview data handoff
 
-The public preview opens with a labelled synthetic calendar for two demo profiles. A pending or failed first lookup keeps that calendar and its playhead available. The first successful lookup replaces the demo identities and cues the new timeline without starting playback. Further successful public lookups merge into the live dataset.
+The public preview opens with a labelled synthetic calendar for two demo profiles. A pending or failed lookup keeps the current calendar and its playhead available. The first successful lookup replaces the demo identities and cues the new timeline without starting playback. Further successful public lookups merge into the live dataset.
 
-The estimated activity label refers to recent public repository pushes, which supply the tokenless calendar. The optional local OAuth workflow can fetch contribution calendars when enabled.
+**Estimated repository activity** uses recent public repository timestamps. The displayed activity points are weighted values used for the musical mapping. The optional local OAuth workflow can fetch contribution calendars when enabled.
 
 ## 1. Purpose
 
@@ -76,7 +76,9 @@ Constraints:
 
 - public data only;
 - no private repo detail access;
-- language byte fetches capped to the most recently pushed 24 repos per identity.
+- the initial lookup fetches the profile and repository list only. Normalized usernames share in-flight requests and successful results are cached in memory for five minutes;
+- the profile uses listed primary languages until a visitor requests detailed language data. This fetches up to six of the most recently pushed repositories across the added accounts, one at a time, with a gap of at least 350 ms between requests. Successful details are reused for five minutes;
+- rate limits pause new REST requests until GitHub's retry time, or for at least one minute if GitHub provides no usable time. A partial language result can retain successfully fetched details.
 
 ### Optional GraphQL contribution calendar
 

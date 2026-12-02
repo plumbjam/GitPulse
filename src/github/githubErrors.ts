@@ -12,19 +12,22 @@ type GitHubClientErrorOptions = {
   message?: string
   username?: string
   status?: number
+  retryAt?: number
 }
 
 export class GitHubClientError extends Error {
   code: GitHubClientErrorCode
   username?: string
   status?: number
+  retryAt?: number
 
-  constructor({ code, message, username, status }: GitHubClientErrorOptions) {
-    super(message ?? createGitHubClientErrorMessage({ code, username, status }))
+  constructor({ code, message, username, status, retryAt }: GitHubClientErrorOptions) {
+    super(message ?? createGitHubClientErrorMessage({ code, username, status, retryAt }))
     this.name = 'GitHubClientError'
     this.code = code
     this.username = username
     this.status = status
+    this.retryAt = retryAt
   }
 }
 
@@ -36,6 +39,7 @@ export function createGitHubClientErrorMessage(error: {
   code: GitHubClientErrorCode
   username?: string
   status?: number
+  retryAt?: number
 }) {
   switch (error.code) {
     case 'invalid_username':
@@ -45,7 +49,12 @@ export function createGitHubClientErrorMessage(error: {
     case 'not_found':
       return 'User not found.'
     case 'rate_limited':
-      return 'GitHub rate limit reached. Try again later.'
+      return error.retryAt
+        ? `GitHub rate limit reached. Try again at ${new Intl.DateTimeFormat(undefined, {
+            timeStyle: 'medium',
+            dateStyle: 'medium',
+          }).format(error.retryAt)}.`
+        : 'GitHub rate limit reached. Try again later.'
     case 'network_error':
       return 'Network error while contacting GitHub.'
     case 'graphql_error':
