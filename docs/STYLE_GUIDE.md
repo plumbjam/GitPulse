@@ -1,5 +1,7 @@
 # GitPulse — Style Guide
 
+The [preview design ticket](project/tickets/T-003-design-demo-first-experience.md) defines the current release layout and how to apply the owner's editorial glass design skill. This guide records the broader GitPulse brand, sound and visual direction.
+
 ## 1. Design intent
 
 GitPulse should feel:
