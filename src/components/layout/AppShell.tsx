@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef } from 'react'
+import { gitPulseAudioEngine } from '@/audio/audioEngine'
 import {
   exchangeGitHubOAuthCode,
   getGitHubOAuthRuntimeConfig,
@@ -9,7 +10,6 @@ import {
 import { clearOAuthState, validateOAuthState } from '@/auth/oauthState'
 import { useAudioPattern } from '@/audio/useAudioPattern'
 import { AccountInputPanel } from '@/components/controls/AccountInputPanel'
-import { GitHubConnectionPanel } from '@/components/controls/GitHubConnectionPanel'
 import { MoodSelector } from '@/components/controls/MoodSelector'
 import { InsightPanel } from '@/components/insights/InsightPanel'
 import { Header } from '@/components/layout/Header'
@@ -19,7 +19,12 @@ import { ContributionSignalGrid } from '@/components/visualiser/ContributionSign
 import { VisualiserStage } from '@/components/visualiser/VisualiserStage'
 import { useGitPulseStore } from '@/store/useGitPulseStore'
 
+const GitHubConnectionPanel = lazy(async () => ({
+  default: (await import('@/components/controls/GitHubConnectionPanel')).GitHubConnectionPanel,
+}))
+
 export function AppShell() {
+  const previewMode = useGitPulseStore((state) => state.previewMode)
   const dataset = useGitPulseStore((state) => state.dataset)
   const mood = useGitPulseStore((state) => state.mood)
   const tempo = useGitPulseStore((state) => state.tempo)
@@ -47,17 +52,18 @@ export function AppShell() {
         return
       }
 
+      gitPulseAudioEngine.stop()
       cuePlayheadStep(stepIndex, date)
     },
     [audioPattern, cuePlayheadStep],
   )
 
   useEffect(() => {
-    loadOAuthSessionFromStorage()
-  }, [loadOAuthSessionFromStorage])
+    if (!previewMode) loadOAuthSessionFromStorage()
+  }, [loadOAuthSessionFromStorage, previewMode])
 
   useEffect(() => {
-    if (hasProcessedOAuthCallback.current) {
+    if (previewMode || hasProcessedOAuthCallback.current) {
       return
     }
 
@@ -117,30 +123,39 @@ export function AppShell() {
     }
 
     void completeOAuthCallback()
-  }, [refreshContributionCalendars, setOAuthError, setOAuthStatus, setOAuthToken])
+  }, [previewMode, refreshContributionCalendars, setOAuthError, setOAuthStatus, setOAuthToken])
 
   return (
-    <main className="mx-auto max-w-7xl space-y-4 px-4 py-8 text-foreground md:px-6">
+    <main className="studio-shell">
       <Header />
-      <HeroPanel />
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <div className="space-y-4">
-          <AccountInputPanel />
-          <GitHubConnectionPanel />
-          <MoodSelector />
-        </div>
-        <div className="space-y-4">
-          <ContributionSignalGrid
-            activeDate={isAudioPlaying ? activeAudioDate : undefined}
-            calendar={contributionCalendar}
-            onSelectDate={handleSelectContributionDate}
-            selectedDate={currentPlayheadDate}
-            mediaBar={<ContributionMediaBar pattern={audioPattern} />}
-          />
-          <VisualiserStage />
-          <InsightPanel />
-        </div>
-      </section>
+      <ContributionMediaBar
+        pattern={audioPattern}
+        sourceMode={dataset.mode === 'demo' ? 'demo' : contributionCalendar?.dataSource}
+        datasetKey={
+          dataset.mode +
+          dataset.identities
+            .filter(({ status }) => status === 'success')
+            .map(({ id }) => id)
+            .join(',')
+        }
+        intro={<HeroPanel />}
+        visualiser={<VisualiserStage />}
+      >
+        <AccountInputPanel />
+        {!previewMode ? (
+          <Suspense fallback={null}>
+            <GitHubConnectionPanel />
+            <MoodSelector />
+          </Suspense>
+        ) : null}
+        <ContributionSignalGrid
+          activeDate={isAudioPlaying ? activeAudioDate : undefined}
+          calendar={contributionCalendar}
+          onSelectDate={handleSelectContributionDate}
+          selectedDate={currentPlayheadDate}
+        />
+      </ContributionMediaBar>
+      <InsightPanel />
     </main>
   )
 }

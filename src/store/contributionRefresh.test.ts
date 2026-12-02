@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchGitHubIdentityDataset } from '@/github/githubClient'
+import { GitHubClientError } from '@/github/githubErrors'
+import type { GitHubIdentityFetchResult } from '@/github/github.types'
 import { fetchGitHubContributionCalendarQuery } from '@/github/githubGraphqlClient'
 import {
   createFixtureGitHubIdentityAlice,
@@ -157,5 +159,66 @@ describe('contribution request lifecycle', () => {
     expect(state.identityDatasets[0].identity.status).toBe('success')
     expect(state.identityDatasets[0].contributionCalendar).toBeUndefined()
     expect(state.isFetching).toBe(false)
+  })
+})
+
+describe('demo to public activity', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    useGitPulseStore.setState(initialState, true)
+  })
+
+  it('keeps the playing demo through a pending lookup and a rate limit, then replaces it on success', async () => {
+    const demo = useGitPulseStore.getState().dataset
+    const pending = deferred<GitHubIdentityFetchResult>()
+    vi.mocked(fetchGitHubIdentityDataset).mockReturnValueOnce(pending.promise)
+    useGitPulseStore.getState().setDraftUsername('alice')
+    useGitPulseStore.getState().setAudioPlaying(true)
+
+    const first = useGitPulseStore.getState().fetchAndAddIdentity('alice')
+    expect(useGitPulseStore.getState()).toMatchObject({
+      dataset: demo,
+      isAudioPlaying: true,
+      isFetching: true,
+    })
+    pending.resolve({
+      status: 'error',
+      username: 'alice',
+      error: new GitHubClientError({ code: 'rate_limited' }),
+    })
+    await first
+    expect(useGitPulseStore.getState()).toMatchObject({
+      dataset: demo,
+      isAudioPlaying: true,
+      isFetching: false,
+      draftUsername: 'alice',
+      fetchError: 'GitHub rate limit reached. Try again later.',
+    })
+
+    vi.mocked(fetchGitHubIdentityDataset)
+      .mockResolvedValueOnce({
+        status: 'success',
+        username: 'alice',
+        data: createFixtureGitHubIdentityAlice(),
+      })
+      .mockResolvedValueOnce({
+        status: 'success',
+        username: 'alice-work',
+        data: createFixtureGitHubIdentityBob(),
+      })
+    await useGitPulseStore.getState().fetchAndAddIdentity('alice')
+    const firstLive = useGitPulseStore.getState()
+    expect(firstLive).toMatchObject({
+      draftUsername: '',
+      isAudioPlaying: false,
+      dataset: { mode: 'live' },
+    })
+    expect(firstLive.dataset.identities.map(({ username }) => username)).toEqual(['alice'])
+
+    await useGitPulseStore.getState().fetchAndAddIdentity('alice-work')
+    expect(useGitPulseStore.getState().dataset.identities.map(({ username }) => username)).toEqual([
+      'alice',
+      'alice-work',
+    ])
   })
 })

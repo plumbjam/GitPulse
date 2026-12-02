@@ -1,5 +1,11 @@
 # GitPulse Data and Mapping Specification
 
+## Preview data handoff
+
+The public preview opens with a labelled synthetic calendar for two demo profiles. A pending or failed first lookup keeps that calendar and its playhead available. The first successful lookup replaces the demo identities and cues the new timeline without starting playback. Further successful public lookups merge into the live dataset.
+
+The estimated activity label refers to recent public repository pushes, which supply the tokenless calendar. The optional local OAuth workflow can fetch contribution calendars when enabled.
+
 ## 1. Purpose
 
 This document defines the normalized GitPulse dataset and the rules that transform GitHub REST and GraphQL contribution data into that shape.

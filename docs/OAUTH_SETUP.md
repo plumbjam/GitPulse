@@ -2,6 +2,8 @@
 
 This runbook covers local OAuth development and a later production rollout. The [public preview plan](project/PROJECT-PLAN.md) uses demo and public GitHub data without sign-in.
 
+For a local OAuth session, set `VITE_GITPULSE_ENABLE_AUTH=true` in the frontend environment and restart Vite. The public preview leaves this flag unset or false.
+
 ## 1. What Stage 2.6 Adds
 
 Stage 2.6 adds a normal GitHub login flow while keeping the frontend on GitHub Pages.

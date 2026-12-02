@@ -1,100 +1,107 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { GitPulseContributionCalendar, GitPulseContributionDay } from '@/domain/gitpulse.types'
 import { cn } from '@/lib-utils'
-import { Card } from '@/components/ui/card'
+import { moveTimelineFocus } from './timelineNavigation'
 
 type ContributionSignalGridProps = {
   calendar?: GitPulseContributionCalendar
   activeDate?: string
   selectedDate?: string
   onSelectDate?: (date: string) => void
-  mediaBar?: ReactNode
 }
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+const DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
 
 export function ContributionSignalGrid({
   activeDate,
   calendar,
   selectedDate,
   onSelectDate,
-  mediaBar,
 }: ContributionSignalGridProps) {
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const [focusedDate, setFocusedDate] = useState<string>()
+  const helpId = useId()
+  const weekColumns = useMemo(() => buildContributionWeekColumns(calendar?.days ?? []), [calendar])
+  const entryDate =
+    [focusedDate, selectedDate].find((date) => calendar?.days.some((day) => day.date === date)) ??
+    calendar?.days[0]?.date
 
   useEffect(() => {
-    if (!activeDate) {
-      return
-    }
+    if (!activeDate) return
+    const container = scroller.current
+    const cell = container?.querySelector<HTMLElement>('[data-date="' + activeDate + '"]')
+    if (!container || !cell || container.contains(document.activeElement)) return
 
-    const scrollContainer = scrollContainerRef.current
-    const activeElement = scrollContainer?.querySelector<HTMLElement>(`[data-date="${activeDate}"]`)
+    const containerRect = container.getBoundingClientRect()
+    const cellRect = cell.getBoundingClientRect()
+    if (cellRect.left >= containerRect.left && cellRect.right <= containerRect.right) return
 
-    if (!scrollContainer || !activeElement) {
-      return
-    }
-
-    if (isElementHorizontallyVisible(scrollContainer, activeElement)) {
-      return
-    }
-
-    const prefersReducedMotion =
-      globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-
-    activeElement.scrollIntoView({
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
-      block: 'nearest',
-      inline: 'center',
+    container.scrollTo({
+      left:
+        container.scrollLeft +
+        cellRect.left -
+        containerRect.left -
+        (container.clientWidth - cellRect.width) / 2,
+      behavior: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
     })
   }, [activeDate])
 
-  if (!calendar) {
+  if (!calendar?.days.length) {
     return (
-      <Card className="space-y-3 border-cyan-300/20 bg-slate-950/55">
-        <h2 className="font-medium">Contribution signal grid</h2>
+      <section className="studio-section">
+        <h2>Contribution signal grid</h2>
         <p className="text-sm text-muted-foreground">
-          Add a GitHub username or load demo data to render the merged contribution timeline.
+          No activity to play yet. Add a GitHub username or return to the demo.
         </p>
-        {mediaBar}
-      </Card>
+      </section>
     )
   }
 
-  const weekColumns = buildContributionWeekColumns(calendar.days)
-  const activeContributionDays = calendar.days.filter((day) => day.contributionCount > 0).length
+  const activeDays = calendar.days.filter((day) => day.contributionCount > 0).length
+  const countLabel = calendar.dataSource === 'approximate' ? 'public repo pushes' : 'contributions'
 
   return (
-    <Card className="space-y-4 overflow-hidden border-cyan-300/20 bg-slate-950/55 shadow-[0_0_54px_rgba(34,211,238,0.12)]">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="font-medium">Contribution signal grid</h2>
-          <p className="text-xs text-muted-foreground">
-            Merged calendar timing for the audio signature. Scroll horizontally to inspect the full
-            contribution range.
+    <section className="studio-section" aria-labelledby="contribution-grid-title">
+      <div className="section-heading">
+        <div>
+          <h2 id="contribution-grid-title">Contribution signal grid</h2>
+          <p>
+            {calendar.dataSource === 'demo'
+              ? 'Demo activity from two fictional GitHub profiles.'
+              : calendar.dataSource === 'approximate'
+                ? 'Estimated activity from recent public repo pushes.'
+                : calendar.dataSource === 'mixed'
+                  ? 'Combined GitHub calendar and estimated activity.'
+                  : 'GitHub contribution calendar.'}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2 text-xs text-cyan-100/90 md:text-sm">
-          <div className="rounded-md border border-white/10 bg-white/5 px-3 py-2">
-            Total: {calendar.totalContributions}
-          </div>
-          <div className="rounded-md border border-white/10 bg-white/5 px-3 py-2 capitalize">
-            Source: {calendar.dataSource}
-          </div>
-          <div className="rounded-md border border-white/10 bg-white/5 px-3 py-2">
-            Active days: {activeContributionDays}
-          </div>
-          <div className="rounded-md border border-white/10 bg-white/5 px-3 py-2">
-            Range: {formatDateRange(calendar.from, calendar.to)}
-          </div>
-        </div>
+        <p className="section-stat">
+          <strong>{calendar.totalContributions.toLocaleString('en-GB')}</strong> {countLabel} ·{' '}
+          <strong>{activeDays}</strong> active days
+        </p>
       </div>
 
-      <div ref={scrollContainerRef} className="overflow-x-auto">
-        <div className="flex min-w-max gap-3">
-          <div className="mt-1 grid grid-rows-7 gap-1 text-[10px] text-muted-foreground">
+      <div
+        ref={scroller}
+        className="calendar-scroll"
+        role="group"
+        aria-label="Contribution days"
+        aria-describedby={helpId}
+        onKeyDown={(event) => moveTimelineFocus(event, 7)}
+      >
+        <div className="flex min-w-max items-start gap-2">
+          <div className="grid grid-rows-7 gap-1 text-[10px] text-muted-foreground">
             {WEEKDAY_LABELS.map((label, index) => (
               <span
-                key={`${label}-${index}`}
+                key={index}
                 className="flex h-3 items-center justify-center leading-none"
                 aria-hidden
               >
@@ -104,55 +111,49 @@ export function ContributionSignalGrid({
           </div>
           <div className="inline-flex gap-1">
             {weekColumns.map((week, index) => (
-              <div key={`${week[0]?.date ?? 'empty'}-${index}`} className="grid grid-rows-7 gap-1">
-                {week.map((day, dayIndex) =>
-                  day ? (
-                    onSelectDate ? (
-                      <button
-                        key={day.date}
-                        type="button"
-                        title={buildContributionTitle(day)}
-                        aria-label={buildContributionSelectionLabel(day)}
-                        aria-pressed={day.date === selectedDate}
-                        data-date={day.date}
-                        onClick={() => onSelectDate(day.date)}
-                        className={getContributionCellClassName(
-                          day.intensity,
-                          day.date === activeDate,
-                          day.date === selectedDate,
-                        )}
-                      />
-                    ) : (
-                      <div
-                        key={day.date}
-                        role="img"
-                        tabIndex={0}
-                        title={buildContributionTitle(day)}
-                        aria-label={buildContributionTitle(day)}
-                        data-date={day.date}
-                        className={getContributionCellClassName(
-                          day.intensity,
-                          day.date === activeDate,
-                          day.date === selectedDate,
-                        )}
-                      />
-                    )
+              <div key={index} className="grid grid-rows-7 gap-1">
+                {week.map((day, row) => {
+                  if (!day) return <span key={row} className="h-3 w-3" aria-hidden />
+                  const className = getContributionCellClassName(
+                    day.intensity,
+                    day.date === activeDate,
+                    day.date === selectedDate,
+                  )
+                  const description = buildContributionTitle(day)
+                  return onSelectDate ? (
+                    <button
+                      key={day.date}
+                      type="button"
+                      title={description}
+                      aria-label={buildContributionSelectionLabel(day)}
+                      aria-pressed={day.date === selectedDate}
+                      tabIndex={day.date === entryDate ? 0 : -1}
+                      data-date={day.date}
+                      onFocus={() => setFocusedDate(day.date)}
+                      onClick={() => onSelectDate(day.date)}
+                      className={className}
+                    />
                   ) : (
                     <span
-                      key={`blank-${index}-${dayIndex}`}
-                      className="h-3 w-3 rounded-[3px] border border-transparent opacity-0"
-                      aria-hidden
+                      key={day.date}
+                      role="img"
+                      title={description}
+                      aria-label={description}
+                      data-date={day.date}
+                      className={className}
                     />
-                  ),
-                )}
+                  )
+                })}
               </div>
             ))}
           </div>
         </div>
       </div>
-
-      {mediaBar}
-    </Card>
+      <div className="timeline-notes">
+        <span>{formatDateRange(calendar.from, calendar.to)}</span>
+        <span id={helpId}>Arrow keys to move · Enter to cue</span>
+      </div>
+    </section>
   )
 }
 
@@ -224,21 +225,9 @@ function formatDateRange(from: string, to: string) {
 }
 
 function formatSingleDate(date: string) {
-  return new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${date}T00:00:00.000Z`))
+  return DATE_FORMATTER.format(new Date(`${date}T00:00:00.000Z`))
 }
 
 function getUtcWeekDay(date: string) {
   return new Date(`${date}T00:00:00.000Z`).getUTCDay()
-}
-
-function isElementHorizontallyVisible(container: HTMLElement, element: HTMLElement) {
-  const containerRect = container.getBoundingClientRect()
-  const elementRect = element.getBoundingClientRect()
-
-  return elementRect.left >= containerRect.left && elementRect.right <= containerRect.right
 }

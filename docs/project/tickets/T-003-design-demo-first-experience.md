@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. Depends on T-002. Run with **GPT-6.2 Sol · High**. Use **GPT-6.2 Astra · High** for a design review if the same hierarchy fails on desktop and mobile after a focused iteration.
+Complete. The owner approved the demo-first design on 2 December 2026 after reviewing the local preview. Assigned model **GPT-6.2 Sol · High**. Use **GPT-6.2 Astra · High** for a design review if the same hierarchy fails on desktop and mobile after a focused iteration.
 
 ## Scope
 
@@ -31,10 +31,12 @@ None. The supplied design skill and existing brand establish the direction.
 
 ## Acceptance Criteria
 
-- [ ] At 390 × 844 and 1440 × 900, the first viewport shows the product name, a visible heartbeat surface and an operable demo Play action. At 320 px and 390 px the page has no horizontal overflow outside the intended calendar scroller.
-- [ ] Demo, lookup success, multi-account merge, empty or error states and rate-limit recovery work. Demo and estimated activity are distinguishable. Playback has no autoplay.
-- [ ] Keyboard users reach Play, core controls and the username action without tabbing through a year of data. Day and cue selection remain available from the keyboard. Focus, contrast, reduced motion and the static visual fallback are checked.
-- [ ] Compare production asset bytes and first render with the working baseline. The two branding images no longer account for roughly 2.67 MB. Document any first-load visual code that remains and the reason. The favicon and social preview image use valid release paths.
+- [x] At 390 × 844 and 1440 × 900, the first viewport shows the product name, a visible heartbeat surface and an operable demo Play action. At 320 px and 390 px the page has no horizontal overflow outside the intended calendar scroller.
+- [x] Demo, lookup success, multi-account merge, empty or error states and rate-limit recovery work. Demo and estimated activity are distinguishable. Playback has no autoplay.
+- [x] Keyboard users reach Play, core controls and the username action without tabbing through a year of data. Day and cue selection remain available from the keyboard. Focus, contrast, reduced motion and the static visual fallback are checked.
+- [x] Compare production asset bytes and first render with the working baseline. The two branding images no longer account for roughly 2.67 MB. Document any first-load visual code that remains and the reason. The favicon and social preview image use valid release paths.
+
+The owner approved the visual review on 2 December 2026.
 
 ## Verification Steps
 
@@ -45,6 +47,16 @@ None. The supplied design skill and existing brand establish the direction.
 ## Implementation Notes
 
 E3 estimate — cross-file, medium risk, high confidence. Start with the first screen and dataset handoff. Use the actual player in the design pass. The baseline has a 1.24 MB main JavaScript chunk before gzip and hundreds of keyboard stops on the demo timeline.
+
+### Review candidate on 2026-12-02
+
+- A labelled demo opens with an idle trace and a one-click audio transport. The heartbeat renderer loads after playback begins. The preview uses the Futuristic preset and offers a public username lookup without sign-in.
+- In isolated Chromium, Play was visible at 1440 × 900 and 390 × 844. The page fit 1440 px, 390 px and 320 px without horizontal document overflow. The calendar and audio timeline keep horizontal scrolling within their own controls. The primary Play button measured 12.15:1 text contrast.
+- Keyboard activation, touch transport, a single Tab stop in each timeline, arrow navigation and Enter to cue all passed. Reduced motion, disabled WebGL and a blocked visual module left playback available. Chromium reported zero uncaught page errors.
+- Mocked GitHub routes covered pending lookup, rate-limit recovery, not found, replacement of demo data, merging two accounts and returning from an empty dataset to the demo.
+- The initial JavaScript fell from about 1.24 MB to 339 kB before gzip. The visual renderer is a separate 885 kB chunk loaded on playback. The initial branding transfer fell from two PNGs totalling 2.67 MB to a 9.6 kB icon. The 59 kB social image and favicon returned HTTP 200 under the Pages base.
+- Node 22 lint, formatting, application and Worker typechecks, the production build, and all 141 tests across 21 test files passed. The build warns about the size of the deferred visual chunk.
+- The local handoff includes baseline and current desktop and mobile captures, idle and playing states, and a static fallback capture. The owner approved the visual design. T-004 covers real-output listening and playback tuning.
 
 ## Documentation Impact
 

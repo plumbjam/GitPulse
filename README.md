@@ -8,6 +8,14 @@ GitPulse is an open-source creative web app that turns one or more GitHub identi
 
 [Operation Recover and Enhance](docs/project/README.md) tracks recovery, the demo-first redesign, playback tuning and the GitHub Pages preview. The release candidate uses the working app from `45359d6`. The [recovery ticket](docs/project/tickets/T-001-recover-release-baseline.md) records validation and the release branch.
 
+## Demo-first preview
+
+The Futuristic demo opens ready to play. **Play demo** starts the sound and live heartbeat. Enter a public GitHub username to replace the demo with estimated activity from recent public repo pushes. Add more usernames to hear their activity together, or choose **Return to demo** to switch back.
+
+Use the arrow keys to move between days in the contribution grid or audio timeline, then press Enter to cue a day. The public preview uses demo and estimated activity. Local OAuth development is opt-in in the [setup guide](docs/OAUTH_SETUP.md).
+
+![GitPulse demo with its heartbeat monitor and Play demo button](public/gitpulse-preview.jpg)
+
 ## Working baseline features
 
 At `45359d6` the app includes:

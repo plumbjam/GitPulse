@@ -66,11 +66,11 @@ describe('ContributionMediaBar', () => {
       .map((button) => button.getAttribute('aria-label'))
 
     expect(controls).toEqual([
+      'Play',
       'Reset to start',
       'Skip back one contribution day',
-      'Play',
-      'Stop',
       'Skip forward one contribution day',
+      'Stop',
     ])
   })
 

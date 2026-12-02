@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   AlertCircle,
   Gauge,
@@ -19,13 +19,21 @@ import type { AudioPatternStep, GitPulseAudioPattern } from '@/audio/audio.types
 import { AUDIO_BPM_RANGE, getMoodDefaultBpm } from '@/audio/moods'
 import { cn } from '@/lib-utils'
 import { useGitPulseStore } from '@/store/useGitPulseStore'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { PulseMixerPanel } from './PulseMixerPanel'
+import { moveTimelineFocus } from './timelineNavigation'
+import { useShallow } from 'zustand/react/shallow'
+import { MOOD_OPTIONS } from '@/domain/mood.types'
+import type { GitPulseContributionCalendar } from '@/domain/gitpulse.types'
 
 type ContributionMediaBarProps = {
   pattern?: GitPulseAudioPattern
+  sourceMode?: GitPulseContributionCalendar['dataSource']
+  datasetKey?: string
+  intro?: ReactNode
+  visualiser?: ReactNode
+  children?: ReactNode
 }
 
 type MediaIconName = 'play' | 'pause' | 'stop' | 'skip-back' | 'skip-forward' | 'reset-start'
@@ -52,8 +60,16 @@ const MEDIA_INTENSITY_LEGEND = [
   { label: 'Overload', intensity: 4 },
 ] as const
 
-export function ContributionMediaBar({ pattern }: ContributionMediaBarProps) {
+export function ContributionMediaBar({
+  pattern,
+  sourceMode,
+  datasetKey,
+  intro,
+  visualiser,
+  children,
+}: ContributionMediaBarProps) {
   const [isPreparing, setIsPreparing] = useState(false)
+  const [focusedStep, setFocusedStep] = useState<number>()
   const lastTimelineKeyRef = useRef<string | undefined>(undefined)
   const {
     mood,
@@ -67,6 +83,22 @@ export function ContributionMediaBar({ pattern }: ContributionMediaBarProps) {
     selectedStartStepIndex,
     currentPlayheadStepIndex,
     activeAudioStepIndex,
+  } = useGitPulseStore(
+    useShallow((state) => ({
+      mood: state.mood,
+      tempo: state.tempo,
+      volume: state.volume,
+      isFetching: state.isFetching,
+      isFetchingContributions: state.isFetchingContributions,
+      isAudioPlaying: state.isAudioPlaying,
+      audioError: state.audioError,
+      hasUserTempoOverride: state.hasUserTempoOverride,
+      selectedStartStepIndex: state.selectedStartStepIndex,
+      currentPlayheadStepIndex: state.currentPlayheadStepIndex,
+      activeAudioStepIndex: state.activeAudioStepIndex,
+    })),
+  )
+  const {
     setTempo,
     resetTempoToMoodDefault,
     setVolume,
@@ -78,16 +110,18 @@ export function ContributionMediaBar({ pattern }: ContributionMediaBarProps) {
     resetPlayheadToSelectedStart,
     setActiveAudioStep,
     resetActiveAudioStep,
-  } = useGitPulseStore()
+  } = useGitPulseStore.getState()
   const patternSteps = pattern?.steps ?? EMPTY_AUDIO_STEPS
   const patternStepCount = patternSteps.length
   const maxStepIndex = Math.max(0, patternStepCount - 1)
   const timelineKey = useMemo(
     () =>
+      datasetKey +
+      ':' +
       patternSteps
         .map((step) => `${step.date ?? step.index}:${step.contributionCount}:${step.intensity}`)
         .join('|'),
-    [patternSteps],
+    [datasetKey, patternSteps],
   )
   const moodDefaultBpm = getMoodDefaultBpm(mood)
   const selectedStepIndex = clampStepIndex(selectedStartStepIndex, maxStepIndex)
@@ -110,14 +144,21 @@ export function ContributionMediaBar({ pattern }: ContributionMediaBarProps) {
     ? 'Starting'
     : isAudioPlaying
       ? 'Playing'
-      : gitPulseAudioEngine.isPaused() || playheadStepIndex !== selectedStepIndex
+      : gitPulseAudioEngine.isPaused()
         ? 'Paused'
         : 'Ready'
-  const audioSourceLabel = pattern
-    ? pattern.summary.source === 'approximate'
-      ? 'Approximate activity fallback'
-      : 'Contribution calendar'
-    : 'Awaiting data'
+  const audioSourceLabel =
+    sourceMode === 'demo'
+      ? 'Demo data'
+      : sourceMode === 'approximate' || pattern?.summary.source === 'approximate'
+        ? 'Estimated activity'
+        : sourceMode === 'mixed'
+          ? 'Mixed activity'
+          : pattern
+            ? 'GitHub calendar'
+            : 'No activity loaded'
+  const playLabel = isAudioPlaying ? 'Pause' : sourceMode === 'demo' ? 'Play demo' : 'Play'
+  const selectedMood = MOOD_OPTIONS.find((option) => option.value === mood)?.label ?? 'Futuristic'
   const nowLabel = isAudioPlaying ? 'Now playing' : 'Now cued'
   const nowStepText = activeStep
     ? formatStepStatus(nowLabel, activeStep, displayStepIndex, patternStepCount)
@@ -134,6 +175,7 @@ export function ContributionMediaBar({ pattern }: ContributionMediaBarProps) {
   useEffect(() => {
     if (!patternStepCount) {
       if (lastTimelineKeyRef.current !== undefined) {
+        gitPulseAudioEngine.stop()
         setSelectedStartAndPlayhead(0)
         lastTimelineKeyRef.current = undefined
       }
@@ -144,6 +186,8 @@ export function ContributionMediaBar({ pattern }: ContributionMediaBarProps) {
       return
     }
 
+    if (lastTimelineKeyRef.current !== undefined) gitPulseAudioEngine.stop()
+    setFocusedStep(undefined)
     const defaultStartStepIndex = findFirstActiveStepIndex(patternSteps)
     const defaultStartStep = patternSteps[defaultStartStepIndex]
 
@@ -173,6 +217,7 @@ export function ContributionMediaBar({ pattern }: ContributionMediaBarProps) {
   )
 
   async function handlePlay() {
+    if (isPreparing) return
     if (!pattern || !patternStepCount) {
       setAudioError('Add a GitHub profile or load demo data before starting the audio loop.')
       return
@@ -182,6 +227,7 @@ export function ContributionMediaBar({ pattern }: ContributionMediaBarProps) {
     const loopStartStepIndex = clampStepIndex(selectedStartStepIndex, maxStepIndex)
     const startStep = patternSteps[startStepIndex]
 
+    const playbackKey = timelineKey
     setIsPreparing(true)
     setAudioError(undefined)
     setCurrentPlayheadStep(startStepIndex, startStep?.date)
@@ -196,8 +242,9 @@ export function ContributionMediaBar({ pattern }: ContributionMediaBarProps) {
           setActiveAudioStep(stepIndex, step.date)
         },
       })
-      setAudioPlaying(true)
+      if (lastTimelineKeyRef.current === playbackKey) setAudioPlaying(true)
     } catch {
+      if (lastTimelineKeyRef.current !== playbackKey) return
       setAudioPlaying(false)
       resetActiveAudioStep()
       setAudioError(
@@ -257,261 +304,258 @@ export function ContributionMediaBar({ pattern }: ContributionMediaBarProps) {
   }
 
   return (
-    <div className="space-y-4 border-t border-cyan-300/15 bg-slate-950/30 pt-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-medium">Audio timeline</h3>
-            <Badge>{transportStatusLabel}</Badge>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {formatStepCount(patternStepCount)} - {formatBarCount(pattern?.loopBars ?? 0)} - oldest
-            to newest
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 text-xs text-cyan-100/90">
-          <span className="rounded-md border border-white/10 bg-white/5 px-3 py-2">
-            Source: {audioSourceLabel}
-          </span>
-          <span className="rounded-md border border-white/10 bg-white/5 px-3 py-2">
-            Active: {pattern?.summary.activeSteps ?? 0}/{patternStepCount}
-          </span>
-        </div>
-      </div>
-
-      <div className="grid gap-3 rounded-lg border border-white/10 bg-white/[0.025] p-3 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center">
-        <div
-          className="flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label="Audio transport controls"
-        >
-          <Button
-            aria-label="Reset to start"
-            className="h-9 w-9 p-0"
-            disabled={
-              !canUseTransport || (playheadStepIndex === selectedStepIndex && !isAudioPlaying)
-            }
-            onClick={handleResetToStart}
-            size="sm"
-            title="Reset to start"
-            type="button"
-            variant="outline"
-          >
-            <MediaControlIcon fallback={RotateCcw} name="reset-start" />
-          </Button>
-          <Button
-            aria-label="Skip back one contribution day"
-            className="h-9 w-9 p-0"
-            disabled={!canUseTransport || isAtFirstStep}
-            onClick={() => handleSkip(-1)}
-            size="sm"
-            title="Skip back one contribution day"
-            type="button"
-            variant="outline"
-          >
-            <MediaControlIcon fallback={SkipBack} name="skip-back" />
-          </Button>
-          <Button
-            aria-label={isAudioPlaying ? 'Pause' : 'Play'}
-            className="h-9 w-9 p-0"
-            disabled={!canUseTransport}
-            onClick={() => (isAudioPlaying ? handlePause() : void handlePlay())}
-            size="sm"
-            title={isAudioPlaying ? 'Pause' : 'Play'}
-            type="button"
-          >
-            {isPreparing ? (
-              <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
-            ) : isAudioPlaying ? (
-              <MediaControlIcon fallback={Pause} name="pause" />
-            ) : (
-              <MediaControlIcon fallback={Play} name="play" />
-            )}
-          </Button>
-          <Button
-            aria-label="Stop"
-            className="h-9 w-9 p-0"
-            disabled={!canStop}
-            onClick={handleStop}
-            size="sm"
-            title="Stop"
-            type="button"
-            variant="outline"
-          >
-            <MediaControlIcon fallback={Square} name="stop" />
-          </Button>
-          <Button
-            aria-label="Skip forward one contribution day"
-            className="h-9 w-9 p-0"
-            disabled={!canUseTransport || isAtFinalStep}
-            onClick={() => handleSkip(1)}
-            size="sm"
-            title="Skip forward one contribution day"
-            type="button"
-            variant="outline"
-          >
-            <MediaControlIcon fallback={SkipForward} name="skip-forward" />
-          </Button>
-        </div>
-
-        <div className="grid gap-2 text-xs text-cyan-100/90 md:grid-cols-[1fr_1fr_minmax(220px,1.2fr)]">
-          <span className="rounded-md border border-cyan-300/10 bg-cyan-300/[0.04] px-3 py-2">
-            {nowStepText}
-          </span>
-          <span className="rounded-md border border-emerald-300/10 bg-emerald-300/[0.04] px-3 py-2">
-            {loopStartText}
-          </span>
-          <span className="rounded-md border border-violet-300/10 bg-violet-300/[0.04] px-3 py-2">
-            {playbackRangeText}
-          </span>
-        </div>
-      </div>
-
-      <div className="space-y-3">
-        <div className="min-w-0 space-y-2">
-          <div
-            className="grid h-12 items-stretch gap-px overflow-hidden rounded-md border border-cyan-300/15 bg-slate-950/70 p-1 shadow-[inset_0_0_22px_rgba(34,211,238,0.08)]"
-            role="list"
-            aria-label="Contribution audio timeline"
-            style={{
-              gridTemplateColumns: patternStepCount
-                ? `repeat(${patternStepCount}, minmax(2px, 1fr))`
-                : undefined,
-            }}
-          >
-            {patternSteps.map((step, index) => {
-              const isActive = index === activeStepIndex
-              const isPlayhead = index === playheadStepIndex
-              const isSelectedStart = index === selectedStepIndex
-
-              return (
-                <span key={step.date ?? `empty-step-${index}`} role="listitem" className="min-w-0">
-                  <button
-                    type="button"
-                    title={buildStepTitle(step, index)}
-                    aria-label={buildStepSelectionLabel(step, index)}
-                    onClick={() => handleSelectStep(index)}
-                    className={cn(
-                      'relative h-full w-full min-w-0 appearance-none rounded-[2px] border p-0 transition-[background-color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200',
-                      getMediaSegmentClassName(step.intensity),
-                      isSelectedStart &&
-                        'ring-1 ring-emerald-300/80 ring-offset-1 ring-offset-slate-950',
-                      isPlayhead &&
-                        'scale-y-105 border-cyan-100/80 shadow-[0_0_12px_rgba(34,211,238,0.48)]',
-                      isActive &&
-                        'scale-y-110 border-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.7),0_0_28px_rgba(168,85,247,0.45)]',
-                    )}
-                  >
-                    {isSelectedStart ? (
-                      <span
-                        className="absolute left-1/2 top-1 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-emerald-200 shadow-[0_0_8px_rgba(110,231,183,0.9)]"
-                        aria-hidden
-                      />
-                    ) : null}
-                    {isPlayhead ? (
-                      <span
-                        className="absolute inset-x-0 top-0 h-0.5 rounded-full bg-cyan-100 shadow-[0_0_8px_rgba(103,232,249,0.9)]"
-                        aria-hidden
-                      />
-                    ) : null}
-                    {isActive ? (
-                      <span
-                        className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-fuchsia-100 shadow-[0_0_10px_rgba(232,121,249,0.95)]"
-                        aria-hidden
-                      />
-                    ) : null}
-                  </button>
-                </span>
-              )
-            })}
-          </div>
-          <div
-            className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-2 text-xs text-muted-foreground"
-            aria-label="Contribution intensity legend"
-          >
-            {MEDIA_INTENSITY_LEGEND.map((entry) => (
-              <span key={entry.label} className="inline-flex items-center gap-2">
-                <span
-                  className={cn(
-                    'h-2.5 w-4 rounded-sm border',
-                    getMediaSegmentClassName(entry.intensity),
-                  )}
-                  aria-hidden
-                />
-                {entry.label}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {audioError ? (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-md border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-100"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{audioError}</span>
-        </div>
-      ) : null}
-
-      <div className="grid gap-3 md:grid-cols-2">
-        <div className="space-y-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="inline-flex items-center gap-2 text-sm" htmlFor="tempo-slider">
-              <Gauge className="h-4 w-4 text-cyan-200" aria-hidden />
-              <span>BPM</span>
-              <span className="font-semibold text-cyan-100">{tempo}</span>
-            </label>
+    <>
+      <section className={intro ? 'instrument-layout' : undefined} aria-label="GitPulse instrument">
+        {intro}
+        <div className="instrument-deck">
+          {visualiser}
+          <div className="deck-controls" role="group" aria-label="Audio transport controls">
             <Button
-              onClick={resetTempoToMoodDefault}
-              disabled={!hasUserTempoOverride && tempo === moodDefaultBpm}
-              size="sm"
+              aria-label={playLabel}
+              className="primary-transport"
+              disabled={!patternStepCount}
+              aria-disabled={isPreparing || undefined}
+              onClick={() => (isAudioPlaying ? handlePause() : void handlePlay())}
               type="button"
-              variant="outline"
             >
-              <RotateCcw className="h-4 w-4" aria-hidden />
-              Reset BPM
+              {isPreparing ? (
+                <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
+              ) : isAudioPlaying ? (
+                <MediaControlIcon fallback={Pause} name="pause" />
+              ) : (
+                <MediaControlIcon fallback={Play} name="play" />
+              )}
+              {isPreparing ? 'Starting…' : playLabel}
             </Button>
+            <div className="transport-shortcuts">
+              <Button
+                aria-label="Reset to start"
+                className="transport-icon"
+                disabled={
+                  !canUseTransport || (playheadStepIndex === selectedStepIndex && !isAudioPlaying)
+                }
+                onClick={handleResetToStart}
+                title="Reset to start"
+                type="button"
+                variant="ghost"
+              >
+                <MediaControlIcon fallback={RotateCcw} name="reset-start" />
+              </Button>
+              <Button
+                aria-label="Skip back one contribution day"
+                className="transport-icon"
+                disabled={!canUseTransport || isAtFirstStep}
+                onClick={() => handleSkip(-1)}
+                title="Skip back one contribution day"
+                type="button"
+                variant="ghost"
+              >
+                <MediaControlIcon fallback={SkipBack} name="skip-back" />
+              </Button>
+              <Button
+                aria-label="Skip forward one contribution day"
+                className="transport-icon"
+                disabled={!canUseTransport || isAtFinalStep}
+                onClick={() => handleSkip(1)}
+                title="Skip forward one contribution day"
+                type="button"
+                variant="ghost"
+              >
+                <MediaControlIcon fallback={SkipForward} name="skip-forward" />
+              </Button>
+              <Button
+                aria-label="Stop"
+                className="transport-icon"
+                disabled={!canStop}
+                onClick={handleStop}
+                title="Stop"
+                type="button"
+                variant="ghost"
+              >
+                <MediaControlIcon fallback={Square} name="stop" />
+              </Button>
+            </div>
+            <span className="deck-tempo">
+              {selectedMood} <span aria-hidden>·</span> {tempo} BPM
+            </span>
           </div>
-          <Slider
-            id="tempo-slider"
-            min={AUDIO_BPM_RANGE.min}
-            max={AUDIO_BPM_RANGE.max}
-            step={1}
-            value={[tempo]}
-            onValueChange={([value]) => setTempo(value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            {hasUserTempoOverride ? 'Custom BPM' : `Mood default: ${moodDefaultBpm} BPM`}
-          </p>
+          <div className="deck-details">
+            <span className="source-label">{audioSourceLabel}</span>
+            <span className="deck-state" role="status">
+              {transportStatusLabel}
+            </span>
+          </div>
+          {audioError ? (
+            <p role="alert" className="player-error">
+              <AlertCircle size={17} aria-hidden />
+              {audioError}
+            </p>
+          ) : null}
+        </div>
+      </section>
+
+      {children}
+
+      <section className="studio-section timeline-section" aria-labelledby="audio-timeline-title">
+        <div className="section-heading">
+          <div>
+            <h2 id="audio-timeline-title">Audio timeline</h2>
+            <p>
+              {formatStepCount(patternStepCount)} - {formatBarCount(pattern?.loopBars ?? 0)}
+            </p>
+          </div>
+          <p className="timeline-current">{nowStepText}</p>
+        </div>
+        <div className="space-y-3">
+          <div className="min-w-0 space-y-2">
+            <div
+              className="audio-strip"
+              onKeyDown={(event) => moveTimelineFocus(event, 1)}
+              role="list"
+              aria-label="Contribution audio timeline"
+              style={{
+                gridTemplateColumns: patternStepCount
+                  ? `repeat(${patternStepCount}, minmax(3px, 1fr))`
+                  : undefined,
+              }}
+            >
+              {patternSteps.map((step, index) => {
+                const isActive = index === activeStepIndex
+                const isPlayhead = index === playheadStepIndex
+                const isSelectedStart = index === selectedStepIndex
+
+                return (
+                  <span
+                    key={step.date ?? `empty-step-${index}`}
+                    role="listitem"
+                    className="min-w-0"
+                  >
+                    <button
+                      type="button"
+                      title={buildStepTitle(step, index)}
+                      aria-label={buildStepSelectionLabel(step, index)}
+                      aria-current={isPlayhead || undefined}
+                      tabIndex={index === (focusedStep ?? playheadStepIndex) ? 0 : -1}
+                      onFocus={() => setFocusedStep(index)}
+                      onClick={() => handleSelectStep(index)}
+                      className={cn(
+                        'relative h-full w-full min-w-0 appearance-none rounded-[2px] border p-0 transition-[background-color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-200',
+                        getMediaSegmentClassName(step.intensity),
+                        isSelectedStart &&
+                          'ring-1 ring-emerald-300/80 ring-offset-1 ring-offset-slate-950',
+                        isPlayhead &&
+                          'scale-y-105 border-cyan-100/80 shadow-[0_0_12px_rgba(34,211,238,0.48)]',
+                        isActive &&
+                          'scale-y-110 border-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.7),0_0_28px_rgba(168,85,247,0.45)]',
+                      )}
+                    >
+                      {isSelectedStart ? (
+                        <span
+                          className="absolute left-1/2 top-1 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-emerald-200 shadow-[0_0_8px_rgba(110,231,183,0.9)]"
+                          aria-hidden
+                        />
+                      ) : null}
+                      {isPlayhead ? (
+                        <span
+                          className="absolute inset-x-0 top-0 h-0.5 rounded-full bg-cyan-100 shadow-[0_0_8px_rgba(103,232,249,0.9)]"
+                          aria-hidden
+                        />
+                      ) : null}
+                      {isActive ? (
+                        <span
+                          className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-fuchsia-100 shadow-[0_0_10px_rgba(232,121,249,0.95)]"
+                          aria-hidden
+                        />
+                      ) : null}
+                    </button>
+                  </span>
+                )
+              })}
+            </div>
+            <div
+              className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-2 text-xs text-muted-foreground"
+              aria-label="Contribution intensity legend"
+            >
+              {MEDIA_INTENSITY_LEGEND.map((entry) => (
+                <span key={entry.label} className="inline-flex items-center gap-2">
+                  <span
+                    className={cn(
+                      'h-2.5 w-4 rounded-sm border',
+                      getMediaSegmentClassName(entry.intensity),
+                    )}
+                    aria-hidden
+                  />
+                  {entry.label}
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div className="space-y-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
-          <label className="inline-flex items-center gap-2 text-sm" htmlFor="volume-slider">
-            <Volume2 className="h-4 w-4 text-cyan-200" aria-hidden />
-            <span>Volume</span>
-            <span className="font-semibold text-cyan-100">{volume}%</span>
-          </label>
-          <Slider
-            id="volume-slider"
-            min={0}
-            max={100}
-            step={1}
-            value={[volume]}
-            onValueChange={([value]) => setVolume(value)}
-          />
-          <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <Waves className="h-3.5 w-3.5" aria-hidden />
-            {isFetching || isFetchingContributions
-              ? 'Loading the latest normalized dataset'
-              : 'Tone.js loop uses the visible contribution pattern'}
-          </p>
+        <div className="timeline-notes">
+          <span>{loopStartText}</span>
+          <span>{playbackRangeText}</span>
         </div>
-      </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="space-y-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="inline-flex items-center gap-2 text-sm" htmlFor="tempo-slider">
+                <Gauge className="h-4 w-4 text-cyan-200" aria-hidden />
+                <span>BPM</span>
+                <span className="font-semibold text-cyan-100">{tempo}</span>
+              </label>
+              <Button
+                onClick={resetTempoToMoodDefault}
+                disabled={!hasUserTempoOverride && tempo === moodDefaultBpm}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden />
+                Reset BPM
+              </Button>
+            </div>
+            <Slider
+              id="tempo-slider"
+              aria-label="Tempo"
+              min={AUDIO_BPM_RANGE.min}
+              max={AUDIO_BPM_RANGE.max}
+              step={1}
+              value={[tempo]}
+              onValueChange={([value]) => setTempo(value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              {hasUserTempoOverride ? 'Custom BPM' : `Mood default: ${moodDefaultBpm} BPM`}
+            </p>
+          </div>
 
-      <PulseMixerPanel />
-    </div>
+          <div className="space-y-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+            <label className="inline-flex items-center gap-2 text-sm" htmlFor="volume-slider">
+              <Volume2 className="h-4 w-4 text-cyan-200" aria-hidden />
+              <span>Volume</span>
+              <span className="font-semibold text-cyan-100">{volume}%</span>
+            </label>
+            <Slider
+              id="volume-slider"
+              aria-label="Volume"
+              min={0}
+              max={100}
+              step={1}
+              value={[volume]}
+              onValueChange={([value]) => setVolume(value)}
+            />
+            <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <Waves className="h-3.5 w-3.5" aria-hidden />
+              {isFetching || isFetchingContributions
+                ? 'Loading the latest normalized dataset'
+                : 'Tone.js loop uses the visible contribution pattern'}
+            </p>
+          </div>
+        </div>
+
+        <PulseMixerPanel />
+      </section>
+    </>
   )
 }
 
@@ -592,15 +636,17 @@ function formatBarCount(barCount: number) {
   return `${barCount} ${barCount === 1 ? 'bar' : 'bars'}`
 }
 
+const dateFormatter = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
 function formatSingleDate(date: string | undefined) {
   if (!date) {
     return 'No date'
   }
 
-  return new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${date}T00:00:00.000Z`))
+  return dateFormatter.format(new Date(`${date}T00:00:00.000Z`))
 }

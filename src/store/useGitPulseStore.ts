@@ -100,12 +100,17 @@ type GitPulseState = {
   resetActiveAudioStep: () => void
 }
 
+const previewMode = import.meta.env.VITE_GITPULSE_ENABLE_AUTH !== 'true'
+const initialIdentities = previewMode ? createDemoIdentityDatasets() : []
+
 export const useGitPulseStore = create<GitPulseState>((set, get) => ({
-  previewMode: true,
+  previewMode,
   mood: 'futuristic',
   draftUsername: '',
-  identityDatasets: [],
-  dataset: createEmptyGitPulseDataset('live'),
+  identityDatasets: initialIdentities,
+  dataset: previewMode
+    ? mergeIdentityDatasets(initialIdentities, { mode: 'demo' })
+    : createEmptyGitPulseDataset('live'),
   isFetching: false,
   isFetchingContributions: false,
   contributionRequestId: 0,
@@ -268,17 +273,22 @@ export const useGitPulseStore = create<GitPulseState>((set, get) => ({
     }
 
     const currentState = get()
-    const baseIdentityDatasets = currentState.identityDatasets.some(
-      (dataset) => dataset.mode === 'demo',
-    )
-      ? []
-      : currentState.identityDatasets
-    const duplicateIdentity = baseIdentityDatasets.find(
-      (dataset) =>
-        getGitHubUsernameKey(dataset.identity.username) === getGitHubUsernameKey(trimmedUsername),
-    )
+    const replacingDemo = currentState.dataset.mode === 'demo'
+    if (replacingDemo && currentState.isFetching) return
 
-    if (duplicateIdentity) {
+    const usernameKey = getGitHubUsernameKey(trimmedUsername)
+    const baseIdentityDatasets = replacingDemo
+      ? []
+      : currentState.identityDatasets.filter(
+          ({ identity }) =>
+            identity.status !== 'error' || getGitHubUsernameKey(identity.username) !== usernameKey,
+        )
+
+    if (
+      baseIdentityDatasets.some(
+        ({ identity }) => getGitHubUsernameKey(identity.username) === usernameKey,
+      )
+    ) {
       set({ fetchError: 'That GitHub username is already added.' })
       return
     }
@@ -289,24 +299,23 @@ export const useGitPulseStore = create<GitPulseState>((set, get) => ({
     )
     const loadingIdentityDatasets = [...baseIdentityDatasets, loadingDataset]
 
+    // Keep the demo's calendar and player intact while the first real lookup is pending.
     set({
       identityDatasets: loadingIdentityDatasets,
-      dataset: mergeIdentityDatasets(loadingIdentityDatasets, { mode: 'live' }),
+      dataset: replacingDemo
+        ? currentState.dataset
+        : mergeIdentityDatasets(loadingIdentityDatasets, { mode: 'live' }),
       isFetching: true,
       fetchError: undefined,
-      audioError: undefined,
       contributionFetchError: undefined,
       identityErrors: buildIdentityErrors(loadingIdentityDatasets),
-      draftUsername: '',
     })
 
+    let resolvedDataset: GitPulseIdentityDataset
+    let contributionFetchError: string | undefined
     try {
       const result = await fetchGitHubIdentityDataset(trimmedUsername)
-      let resolvedDataset = normaliseGitHubFetchResult(
-        result,
-        loadingDataset.identity.role ?? 'other',
-      )
-      let contributionFetchError: string | undefined
+      resolvedDataset = normaliseGitHubFetchResult(result, loadingDataset.identity.role ?? 'other')
 
       const graphqlToken = getGraphqlAccessToken(get())
       const authVersion = get().contributionAuthVersion
@@ -316,8 +325,6 @@ export const useGitPulseStore = create<GitPulseState>((set, get) => ({
           resolvedDataset.identity.username,
           graphqlToken,
         )
-
-        // Keep the public identity result, but discard data from an old session.
         if (authVersion === get().contributionAuthVersion) {
           if (contributionResult.status === 'success') {
             resolvedDataset = {
@@ -325,37 +332,13 @@ export const useGitPulseStore = create<GitPulseState>((set, get) => ({
               contributionCalendar: contributionResult.calendar,
             }
           } else {
-            contributionFetchError = `Could not load contribution calendar for @${resolvedDataset.identity.username}. Using approximate fallback.`
+            contributionFetchError =
+              'Could not load the contribution calendar. Using estimated activity.'
           }
         }
       }
-
-      set((state) => {
-        if (!state.identityDatasets.some((dataset) => dataset === loadingDataset)) {
-          return {}
-        }
-
-        const nextIdentityDatasets = state.identityDatasets.map((dataset) =>
-          dataset === loadingDataset ? resolvedDataset : dataset,
-        )
-
-        return {
-          identityDatasets: nextIdentityDatasets,
-          dataset: mergeIdentityDatasets(nextIdentityDatasets, { mode: 'live' }),
-          isFetching: nextIdentityDatasets.some((dataset) => dataset.identity.status === 'loading'),
-          fetchError:
-            resolvedDataset.identity.status === 'error'
-              ? resolvedDataset.identity.errorMessage
-              : undefined,
-          isAudioPlaying: false,
-          activeAudioStepIndex: null,
-          activeAudioDate: undefined,
-          contributionFetchError,
-          identityErrors: buildIdentityErrors(nextIdentityDatasets),
-        }
-      })
     } catch (error) {
-      const fallbackDataset = normaliseGitHubFetchResult(
+      resolvedDataset = normaliseGitHubFetchResult(
         {
           status: 'error',
           username: trimmedUsername,
@@ -363,29 +346,40 @@ export const useGitPulseStore = create<GitPulseState>((set, get) => ({
         },
         loadingDataset.identity.role ?? 'other',
       )
-
-      set((state) => {
-        if (!state.identityDatasets.some((dataset) => dataset === loadingDataset)) {
-          return {}
-        }
-
-        const nextIdentityDatasets = state.identityDatasets.map((dataset) =>
-          dataset === loadingDataset ? fallbackDataset : dataset,
-        )
-
-        return {
-          identityDatasets: nextIdentityDatasets,
-          dataset: mergeIdentityDatasets(nextIdentityDatasets, { mode: 'live' }),
-          isFetching: nextIdentityDatasets.some((dataset) => dataset.identity.status === 'loading'),
-          fetchError: fallbackDataset.identity.errorMessage,
-          isAudioPlaying: false,
-          activeAudioStepIndex: null,
-          activeAudioDate: undefined,
-          contributionFetchError: undefined,
-          identityErrors: buildIdentityErrors(nextIdentityDatasets),
-        }
-      })
     }
+
+    set((state) => {
+      if (!state.identityDatasets.includes(loadingDataset)) return {}
+
+      if (replacingDemo && resolvedDataset.identity.status === 'error') {
+        return {
+          identityDatasets: currentState.identityDatasets,
+          isFetching: false,
+          fetchError: resolvedDataset.identity.errorMessage,
+        }
+      }
+
+      const nextIdentityDatasets = state.identityDatasets.map((dataset) =>
+        dataset === loadingDataset ? resolvedDataset : dataset,
+      )
+
+      return {
+        identityDatasets: nextIdentityDatasets,
+        dataset: mergeIdentityDatasets(nextIdentityDatasets, { mode: 'live' }),
+        isFetching: nextIdentityDatasets.some((dataset) => dataset.identity.status === 'loading'),
+        fetchError: resolvedDataset.identity.errorMessage,
+        draftUsername:
+          resolvedDataset.identity.status === 'success' &&
+          getGitHubUsernameKey(state.draftUsername) === usernameKey
+            ? ''
+            : state.draftUsername,
+        isAudioPlaying: false,
+        activeAudioStepIndex: null,
+        activeAudioDate: undefined,
+        contributionFetchError,
+        identityErrors: buildIdentityErrors(nextIdentityDatasets),
+      }
+    })
   },
   refreshContributionCalendars: async () => {
     const { identityDatasets } = get()

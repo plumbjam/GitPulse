@@ -39,9 +39,9 @@ describe('VisualCanvas', () => {
   it('renders the static fallback copy', () => {
     render(<WebGLFallback />)
 
-    expect(screen.getByText('Visual field unavailable')).toBeInTheDocument()
     expect(
-      screen.getByText(/Your browser could not start the live visual scene/i),
+      screen.getByRole('img', { name: 'Static GitPulse heartbeat fallback' }),
     ).toBeInTheDocument()
+    expect(screen.getByText(/Audio playback is available/i)).toBeInTheDocument()
   })
 })

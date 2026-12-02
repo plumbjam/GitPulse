@@ -1,6 +1,6 @@
 # Operation Recover and Enhance
 
-Updated 2 December 2026 · Recovery complete at `6b76a8a` and dependency hardening validated for commit and push
+Updated 2 December 2026 · Demo-first preview visually approved. T-004 playback tuning is next
 
 ## Release objective
 

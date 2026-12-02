@@ -1,14 +1,8 @@
-import gitPulseLogoUrl from '@/assets/branding/GitPulse_Logo.png'
-
 export function GitPulseLogo() {
   return (
-    <div className="flex items-center">
-      <img
-        src={gitPulseLogoUrl}
-        alt="GitPulse"
-        className="h-16 w-auto max-w-[380px] object-contain sm:h-20 sm:max-w-[460px]"
-      />
-      <span className="sr-only">Turn GitHub activity into sound.</span>
-    </div>
+    <a className="wordmark" href={import.meta.env.BASE_URL} aria-label="GitPulse home">
+      <img src={import.meta.env.BASE_URL + 'gitpulse-icon.png'} alt="" width="34" height="34" />
+      Git<span>Pulse</span>
+    </a>
   )
 }

@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useGitPulseStore } from '@/store/useGitPulseStore'
 import App from './App'
 
-const initialStoreState = useGitPulseStore.getState()
+const initialStoreState = useGitPulseStore.getInitialState()
 
 describe('App', () => {
   beforeEach(() => {
@@ -11,58 +11,47 @@ describe('App', () => {
     useGitPulseStore.setState(initialStoreState, true)
   })
 
-  it('renders the GitPulse shell headline', () => {
+  it('starts with a playable labelled demo and keeps sound off until Play', () => {
     render(<App />)
-    expect(screen.getByRole('img', { name: 'GitPulse' })).toBeInTheDocument()
-    expect(screen.getByText(/Turn GitHub activity into sound/i)).toBeInTheDocument()
-    expect(screen.getByText('Visual field')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'GitPulse home' })).toBeInTheDocument()
     expect(
-      screen.getByText(/Audio-reactive heartbeat · Readings scroll right to left/i),
+      screen.getByRole('heading', { name: 'Your GitHub activity has a sound.' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'GitPulse profile' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Play demo' })).toBeEnabled()
+    expect(screen.getByText('Preview trace')).toBeInTheDocument()
+    expect(screen.getByText('Demo data')).toBeInTheDocument()
+    expect(screen.queryByText('Log in with GitHub')).not.toBeInTheDocument()
+    expect(screen.queryByText(/personal access token/i)).not.toBeInTheDocument()
+    expect(useGitPulseStore.getState().isAudioPlaying).toBe(false)
   })
 
-  it('prioritizes the contribution audio instrument before the visual field', () => {
+  it('puts the playback and lookup before the contribution controls', () => {
     render(<App />)
-
-    const contributionSection = screen.getByRole('heading', {
-      name: 'Contribution signal grid',
-    })
-    const visualField = screen.getByText('Visual field')
-
+    const play = screen.getByRole('button', { name: 'Play demo' })
+    const lookup = screen.getByRole('textbox', { name: 'GitHub username' })
+    const calendar = screen.getByRole('group', { name: 'Contribution days' })
+    expect(play.compareDocumentPosition(lookup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(lookup.compareDocumentPosition(calendar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(
-      contributionSection.compareDocumentPosition(visualField) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+      within(calendar)
+        .getAllByRole('button')
+        .filter((day) => day.tabIndex === 0),
+    ).toHaveLength(1)
   })
 
   it('maps a clicked contribution grid date to the shared audio playhead', async () => {
     render(<App />)
 
-    fireEvent.click(screen.getByRole('button', { name: /Use demo data/i }))
-
     await waitFor(() => expect(useGitPulseStore.getState().selectedStartDate).toBeTruthy())
     const loopStartDate = useGitPulseStore.getState().selectedStartDate
-    const contributionTiles = await screen.findAllByRole('button', {
-      name: /Select contribution day/i,
-    })
-
-    expect(screen.getAllByText('Quiet')).toHaveLength(1)
-
-    const targetTile = contributionTiles.find((tile) => {
-      const date = tile.getAttribute('data-date')
-
-      return date && date !== loopStartDate
-    })
-    const targetDate = targetTile?.getAttribute('data-date')
-
-    expect(targetTile).toBeDefined()
-    expect(targetDate).toBeTruthy()
-
-    fireEvent.click(targetTile!)
-
-    await waitFor(() => {
-      expect(useGitPulseStore.getState().currentPlayheadDate).toBe(targetDate)
-    })
+    const contributionTiles = screen.getAllByRole('button', { name: /Select contribution day/i })
+    const targetTile = contributionTiles.find(
+      (tile) => tile.getAttribute('data-date') !== loopStartDate,
+    )!
+    fireEvent.click(targetTile)
+    expect(useGitPulseStore.getState().currentPlayheadDate).toBe(
+      targetTile.getAttribute('data-date'),
+    )
     expect(useGitPulseStore.getState().selectedStartDate).toBe(loopStartDate)
   }, 10_000)
 })
