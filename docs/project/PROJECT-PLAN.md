@@ -1,6 +1,6 @@
 # Operation Recover and Enhance
 
-Updated 2 December 2026 · Release baseline validated and awaiting the owner merge commit
+Updated 2 December 2026 · Recovery complete at `6b76a8a` and dependency hardening validated for commit and push
 
 ## Release objective
 

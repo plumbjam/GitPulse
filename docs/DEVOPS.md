@@ -17,6 +17,10 @@ npm.cmd run build
 
 On other platforms use `npm`. The [contributor guide](../CONTRIBUTING.md#git-hooks-ci-and-labels) documents hooks and release labels. CI and [version tagging](../.github/workflows/version-tag.yml) are separate from publishing the site.
 
+## Release dependency checks
+
+Run `npm.cmd audit` at the root and `npm.cmd --prefix worker audit` after dependency changes. The Worker lockfile currently overrides Miniflare’s `ws` to `8.23.1` to address a vulnerability in the version pinned upstream. On the next Wrangler update, check the resolved `ws` version. Remove the override when the upstream dependency ships the patch and the Worker audit and dry-run bundle pass. [T-002 verification](project/tickets/T-002-harden-release-baseline.md#release-verification-on-2026-12-02)
+
 ## Preview release
 
 The [Vite configuration](../vite.config.ts) targets the `/GitPulse/` repository path. T-005 adds the Pages workflow and establishes the release and rollback commands. T-006 records the first live deployment, its candidate SHA and public smoke results.

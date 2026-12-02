@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress. The recovery candidate passed local validation and awaits the owner's merge commit. Assigned model **GPT-6.2 Sol · High**. Escalate to **GPT-6.2 Astra · High** if the new remote baseline contains overlapping store or player changes and a clean integration cannot be established.
+Complete. The owner created merge commit `6b76a8ac45b3dfc506514e22c98bc8305876b449`, and its tree matches the candidate validated under Node 22. Assigned model **GPT-6.2 Sol · High**. Escalate to **GPT-6.2 Astra · High** if the new remote baseline contains overlapping store or player changes and a clean integration cannot be established.
 
 ## Scope
 
@@ -31,7 +31,7 @@ None. If remote history has moved materially, record the new evidence before sel
 - [x] The candidate integrates current `main`, preserves the original local branch and contains the reviewed operation documents.
 - [x] The store and media-bar regression from `d7e3f06` is absent from the candidate. Existing OAuth, calendar and playback contract tests are green.
 - [x] Both packages installed from their lockfiles with Node 22 and the full local validation sequence passed. The suite passed all 140 tests across 21 files.
-- [ ] Record the owner-created merge commit SHA and confirm its two parents.
+- [x] Verified merge commit `6b76a8a` has the expected two parents and the same tree as the validated candidate.
 
 ## Verification Steps
 
@@ -48,8 +48,8 @@ E3 estimate — repository-level, medium risk, high confidence. The first check 
 - Worktree at `D:/Projects/GitPulse-release` on `release/recover-baseline`. The staged merge has GitHub `main` at `fca320b9bacdffd62c97403a9f96ff21aeba3f6d` as its first parent and the working app at `45359d69271705a5ccaab5904ad5dee2a69b2689` as its second.
 - The candidate matches the working app for all non-documentation paths. The reviewed documents and archive moves were transferred separately.
 - Local CI passed under Node `22.23.5` and npm `10.9.9`. Both lockfile installs, lint, formatting, frontend and Worker typechecks, all 140 tests, and the production build passed. The build still warns about the large JavaScript chunk and older Browserslist data.
-- The owner can now create the local merge commit. T-002 covers the dependency and history review before pushing the release branch.
+- The local merge commit is verified. T-002 covers the dependency and history review before pushing the release branch.
 
 ## Documentation Impact
 
-The [project plan](../PROJECT-PLAN.md), decision log and README identify the recovered candidate. Record the merge commit SHA here after the owner commits.
+The [project plan](../PROJECT-PLAN.md), decision log and README identify the recovered candidate. The recovery record and acceptance criteria capture the verification of the owner-created merge.
