@@ -45,7 +45,7 @@ E3 estimate — cross-file, medium risk, high confidence. Reuse existing validat
 
 ## Documentation Impact
 
-The [DevOps guide](../../DEVOPS.md#preview-release), [README](../../../README.md#github-pages-preparation), [project plan](../PROJECT-PLAN.md) and [decision log](../DECISION-LOG.md) describe the Pages workflow and release handoff.
+The [DevOps guide](../../DEVOPS.md#preview-release), [README](../../../README.md#contribute), [project plan](../PROJECT-PLAN.md) and [decision log](../DECISION-LOG.md) describe the Pages workflow and release handoff.
 
 ## Verification record on 2026-12-02
 

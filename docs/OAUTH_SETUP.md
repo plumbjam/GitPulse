@@ -119,7 +119,6 @@ You need two terminals:
 From the repository root:
 
 ```cmd
-cd /d D:\Projects\GitPulse
 copy .env.example .env.local
 notepad .env.local
 ```
@@ -127,6 +126,7 @@ notepad .env.local
 Set:
 
 ```text
+VITE_GITPULSE_ENABLE_AUTH=true
 VITE_GITHUB_OAUTH_CLIENT_ID=your-local-oauth-client-id
 VITE_GITHUB_OAUTH_BROKER_URL=http://localhost:8787/oauth/github/exchange
 ```
@@ -137,11 +137,11 @@ Restart the Vite dev server after changing `.env.local`.
 
 ### 5.2 Worker local config
 
-From the Worker folder:
+From the repository root:
 
 ```cmd
-cd /d D:\Projects\GitPulse\worker
-npm install
+cd worker
+npm ci
 copy .dev.vars.example .dev.vars
 notepad .dev.vars
 ```
@@ -161,10 +161,9 @@ Do not commit `.dev.vars`.
 
 Wrangler needs a Worker config file.
 
-If `worker/wrangler.toml` does not exist yet:
+If `worker/wrangler.toml` does not exist yet, run these commands from the `worker` folder:
 
 ```cmd
-cd /d D:\Projects\GitPulse\worker
 copy wrangler.toml.example wrangler.toml
 notepad wrangler.toml
 ```
@@ -183,10 +182,9 @@ Do not put `GITHUB_CLIENT_SECRET` in `wrangler.toml`.
 
 ### 5.4 Run the Worker locally
 
-Terminal 1:
+In terminal 1, run from the `worker` folder:
 
 ```cmd
-cd /d D:\Projects\GitPulse\worker
 npm run dev
 ```
 
@@ -204,10 +202,9 @@ main = "src/index.ts"
 
 ### 5.5 Run the frontend locally
 
-Terminal 2:
+In terminal 2, run from the repository root:
 
 ```cmd
-cd /d D:\Projects\GitPulse
 npm run dev
 ```
 
@@ -271,11 +268,7 @@ Authorization callback URL: https://plumbjam.github.io/GitPulse/
 
 ## 8. Cloudflare Worker Production Deployment
 
-From the Worker folder:
-
-```cmd
-cd /d D:\Projects\GitPulse\worker
-```
+Run these commands from the `worker` folder.
 
 If you have not already logged in to Cloudflare:
 

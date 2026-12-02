@@ -1,6 +1,6 @@
 # Operation Recover and Enhance
 
-Updated 2 December 2026 · Pages artifact verified locally. Hosted validation and publication follow in T-006
+Updated 2 December 2026 · GitPulse is live on GitHub Pages and passed desktop and mobile smoke tests. [Release record](tickets/T-006-publish-and-smoke-test.md#release-record-on-2026-12-02)
 
 ## Release objective
 
