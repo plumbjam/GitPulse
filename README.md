@@ -128,7 +128,7 @@ GraphQL contribution calendar fetching requires an OAuth session token or a manu
 
 ## OAuth and Token Behavior
 
-- GitHub OAuth is the primary public connection path;
+- when authentication is enabled, GitHub OAuth is the primary connection path;
 - a Cloudflare Worker broker exchanges GitHub OAuth codes for access tokens;
 - the GitHub OAuth client secret is never placed in frontend code;
 - OAuth tokens are stored in `sessionStorage` and cleared when the browser session ends or the user disconnects;
@@ -261,13 +261,7 @@ separately from the frontend.
 
 ## GitHub Pages preparation
 
-Vite is configured with:
-
-```ts
-base: '/GitPulse/'
-```
-
-This matches repository-name deployment on GitHub Pages.
+The GitHub Actions CI workflow validates and packages the preview from `dist` at `/GitPulse/`. The Pages artifact includes the bundled demo and public username lookup with authentication disabled. To build, inspect or publish an approved revision, follow the [DevOps release guide](docs/DEVOPS.md#preview-release).
 
 ## Project docs
 

@@ -19,9 +19,13 @@ import { ContributionSignalGrid } from '@/components/visualiser/ContributionSign
 import { VisualiserStage } from '@/components/visualiser/VisualiserStage'
 import { useGitPulseStore } from '@/store/useGitPulseStore'
 
-const GitHubConnectionPanel = lazy(async () => ({
-  default: (await import('@/components/controls/GitHubConnectionPanel')).GitHubConnectionPanel,
-}))
+const GitHubConnectionPanel =
+  import.meta.env.MODE === 'pages'
+    ? null
+    : lazy(async () => ({
+        default: (await import('@/components/controls/GitHubConnectionPanel'))
+          .GitHubConnectionPanel,
+      }))
 
 export function AppShell() {
   const previewMode = useGitPulseStore((state) => state.previewMode)
@@ -142,7 +146,7 @@ export function AppShell() {
         visualiser={<VisualiserStage />}
       >
         <AccountInputPanel />
-        {!previewMode ? (
+        {!previewMode && GitHubConnectionPanel ? (
           <Suspense fallback={null}>
             <GitHubConnectionPanel />
             <MoodSelector />

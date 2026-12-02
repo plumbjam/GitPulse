@@ -1,5 +1,14 @@
 # GitPulse decision log
 
+## 2026-12-02 - Validate and publish the Pages preview in one workflow
+
+- **Status:** Accepted.
+- **Context:** The preview needs an artifact that can be verified on a pull request and published from the approved default-branch revision.
+- **Decision:** Extend the existing CI workflow to validate the Pages build and upload `dist`. A separate deployment job runs only on an explicit publish dispatch for the approved default-branch SHA. Vite Pages mode disables authentication at build time.
+- **Rationale:** The deployment uses the artifact from the same successful run, and CI can stage the artifact before the repository's Pages source is configured.
+- **Consequences:** T-006 configures Pages and the environment branch policy, verifies hosted checks and publishes and smoke-tests the approved SHA.
+- **References:** [T-005](tickets/T-005-prepare-github-pages-release.md) and [DevOps guide](../DEVOPS.md#preview-release).
+
 ## 2026-12-02 - Preserve both recovery parents and the owner workspace
 
 - **Status:** Accepted.

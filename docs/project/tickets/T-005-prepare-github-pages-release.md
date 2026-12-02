@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. T-002 enables workflow setup. T-003 and T-004 are required for the final release artifact. Run with **GPT-6.2 Sol · Medium**. Raise Sol to **High** if hosted CI exposes a reproducibility or permissions issue.
+Complete. The workflow and Pages artifact passed local verification on 2 December 2026. Hosted CI and live deployment verification carry forward to T-006. Assigned model **GPT-6.2 Sol · Medium**.
 
 ## Scope
 
@@ -29,9 +29,9 @@ None for workflow preparation. If hosted validation is gated by permissions or a
 
 ## Acceptance Criteria
 
-- [ ] The workflow selects a reproducible artifact from a passing build of the release revision. Its deploy job requires the validation result and has the documented Pages permissions.
-- [ ] `dist` works at `/GitPulse/`, including a direct load, a refresh and all built asset URLs. The preview has no shipped token-entry surface or local OAuth config.
-- [ ] The [DevOps guide](../../DEVOPS.md) identifies the workflow, Pages setting, expected output, release revision and rollback steps.
+- [x] The workflow selects a reproducible artifact from a passing build of the release revision. Its deploy job requires the validation result and has the documented Pages permissions.
+- [x] `dist` works at `/GitPulse/`, including a direct load, a refresh and all built asset URLs. The preview has no shipped token-entry surface or local OAuth config.
+- [x] The [DevOps guide](../../DEVOPS.md) identifies the workflow, Pages setting, expected output, release revision and rollback steps.
 
 ## Verification Steps
 
@@ -45,4 +45,12 @@ E3 estimate — cross-file, medium risk, high confidence. Reuse existing validat
 
 ## Documentation Impact
 
-Update [DevOps guidance](../../DEVOPS.md), the [README](../../../README.md) and this ticket with the workflow and artifact evidence.
+The [DevOps guide](../../DEVOPS.md#preview-release), [README](../../../README.md#github-pages-preparation), [project plan](../PROJECT-PLAN.md) and [decision log](../DECISION-LOG.md) describe the Pages workflow and release handoff.
+
+## Verification record on 2026-12-02
+
+- Built the T-005 changes over `5b163f52f13370e26288a1e552dc03409bc47696` from clean root and Worker installs under Node 22.23.5. Lint, formatting, both type checks, all 145 tests, the Pages build and the artifact checker passed. Vite reported a size warning for the 885 kB visual canvas chunk (239 kB gzip).
+- Actionlint 1.7.12 passed on the updated workflow. The upload uses the validated job's `dist`, and the deploy job uses the same run's artifact. It requires successful validation and a manual publish dispatch for the approved default-branch SHA. Only the deploy job has Pages and OIDC write permissions.
+- The artifact contained seven files at its root and in `assets/`. The extracted local tar passed the artifact check and a redacted Gitleaks scan found no leaks. A second build with synthetic OAuth values produced the same SHA-256 for each file. The `index.html` SHA-256 was `58396576285d83d51c14019168c70baea4af27ba841ac0a47a4981676144bbff`.
+- Isolated desktop and mobile Chromium loaded and refreshed `http://localhost:4175/GitPulse/`, rendered the public username input and exercised Play, Pause and Stop. Both profiles had no sign-in or token entry. Each built file returned HTTP 200 with bytes matching `dist`.
+- The T-005 changes await the owner's commit and push. For T-006, capture the release PR's CI run and artifact, then verify the resulting `main` SHA and its successful CI run. Confirm the Pages source and environment policy, run the manual deployment for the approved SHA and verify the actual public site. [T-006](T-006-publish-and-smoke-test.md)
