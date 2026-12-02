@@ -1,5 +1,13 @@
 # GitPulse — Style Guide
 
+The [preview design ticket](project/tickets/T-003-design-demo-first-experience.md) defines the current release layout and how to apply the owner's editorial glass design skill. This guide records the broader GitPulse brand, sound and visual direction.
+
+## Preview layout
+
+The first screen pairs the editorial headline with a glass-framed heartbeat instrument. Cyan identifies the primary action and current signal. Magenta appears at the edge of the trace and in higher-intensity activity. Username lookup follows the instrument, and the calendar, timeline, mixer and profile sit below.
+
+The first screen uses system typography and a small derivative of the existing icon. A static preview trace reserves the monitor space. The live visual renderer loads on playback and shares the same frame with the static fallback.
+
 ## 1. Design intent
 
 GitPulse should feel:

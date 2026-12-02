@@ -1,63 +1,92 @@
-import { Plus, X } from 'lucide-react'
+import { ArrowRight, LoaderCircle, X } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { useGitPulseStore } from '@/store/useGitPulseStore'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 
 export function AccountInputPanel() {
-  const { draftUsername, identities, setDraftUsername, addIdentity, removeIdentity } =
-    useGitPulseStore()
+  const { draftUsername, dataset, isFetching, fetchError } = useGitPulseStore(
+    useShallow((state) => ({
+      draftUsername: state.draftUsername,
+      dataset: state.dataset,
+      isFetching: state.isFetching,
+      fetchError: state.fetchError,
+    })),
+  )
+  const { setDraftUsername, fetchAndAddIdentity, removeIdentity, loadDemoDataset } =
+    useGitPulseStore.getState()
+  const isDemo = dataset.mode === 'demo'
+  const identities = isDemo
+    ? []
+    : dataset.identities.filter((identity) => identity.status === 'success')
 
   return (
-    <Card className="space-y-4">
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-medium">Merged identity mode</h2>
-          <Badge>{identities.length} identities</Badge>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Future stages will combine personal, work, and optional org-linked profiles into one
-          normalized GitPulse dataset.
-        </p>
+    <section className="lookup-panel" aria-labelledby="github-lookup-title">
+      <div>
+        <h2 id="github-lookup-title">Hear your GitHub activity</h2>
+        <p>Enter a public username. Add more accounts to hear them together.</p>
       </div>
-      <label className="space-y-2 text-sm" htmlFor="username-input">
-        Primary GitHub username
-        <div className="flex gap-2">
-          <Input
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!isFetching) void fetchAndAddIdentity(draftUsername)
+        }}
+      >
+        <label className="sr-only" htmlFor="username-input">
+          GitHub username
+        </label>
+        <div className="lookup-field">
+          <input
             id="username-input"
-            placeholder="e.g. octocat"
+            placeholder="GitHub username"
             value={draftUsername}
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
             onChange={(event) => setDraftUsername(event.target.value)}
           />
-          <Button type="button" onClick={addIdentity}>
-            <Plus className="h-4 w-4" aria-hidden /> Add account
-          </Button>
-        </div>
-      </label>
-      <ul className="space-y-2">
-        {identities.map((identity) => (
-          <li
-            key={identity.id}
-            className="flex items-center justify-between rounded-md border border-white/10 p-2 text-sm"
+          <button
+            type="submit"
+            className="lookup-submit"
+            disabled={isFetching || !draftUsername.trim()}
           >
-            <div>
-              <p className="font-medium">@{identity.username}</p>
-              <p className="text-xs capitalize text-muted-foreground">
-                {identity.role ?? 'other'} account
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => removeIdentity(identity.id)}
-              aria-label={`Remove ${identity.username}`}
-            >
-              <X className="h-4 w-4" aria-hidden />
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </Card>
+            {isFetching ? 'Looking up' : 'Add account'}
+            {isFetching ? (
+              <LoaderCircle className="motion-safe:animate-spin" size={16} aria-hidden />
+            ) : (
+              <ArrowRight size={16} aria-hidden />
+            )}
+          </button>
+        </div>
+        {fetchError ? (
+          <p className="lookup-error" role="alert">
+            {fetchError}
+          </p>
+        ) : null}
+      </form>
+
+      {!isDemo ? (
+        <div className="lookup-accounts">
+          {identities.length > 0 ? (
+            <ul aria-label="Added GitHub accounts">
+              {identities.map((identity) => (
+                <li key={identity.id}>
+                  <span>@{identity.username}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${identity.username}`}
+                    onClick={() => removeIdentity(identity.id)}
+                  >
+                    <X size={15} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <button className="demo-return" type="button" onClick={loadDemoDataset}>
+            Return to demo
+          </button>
+        </div>
+      ) : null}
+    </section>
   )
 }
