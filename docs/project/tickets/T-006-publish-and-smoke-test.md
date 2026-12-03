@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. Depends on T-003, T-004 and T-005. Run with **GPT-6.2 Sol · High**. No model escalation is expected. Resolve permission or readiness failures through the release evidence and repository settings.
+Complete. The owner published the preview on 2 December 2026. Live smoke checks passed on desktop and mobile Chromium. Assigned model **GPT-6.2 Sol · High**.
 
 ## Scope
 
@@ -30,9 +30,9 @@ Confirm authority to publish before the public deployment if it has not already 
 
 ## Acceptance Criteria
 
-- [ ] The candidate passed the required checks and has actual first-visit and real-output listening evidence.
-- [ ] The GitHub Pages deployment run identifies the approved revision and the public project URL loads. Static assets, Play/Pause/Stop, heartbeat and one real username lookup pass smoke checks.
-- [ ] The release record includes the deployment link, revision, time, checks, open limitations and verified rollback instructions. The README contains the verified URL and describes the actual preview.
+- [x] The candidate passed the required checks and has actual first-visit and real-output listening evidence.
+- [x] The GitHub Pages deployment run identifies the approved revision and the public project URL loads. Static assets, Play/Pause/Stop, heartbeat and one real username lookup pass smoke checks.
+- [x] The release record includes the deployment link, revision, time, checks, open limitations and verified rollback instructions. The README contains the verified URL and describes the actual preview.
 
 ## Verification Steps
 
@@ -46,4 +46,13 @@ E3 estimate — repository-level, medium risk, high confidence once the candidat
 
 ## Documentation Impact
 
-Update the [README](../../../README.md), [DevOps guide](../../DEVOPS.md), [project plan](../PROJECT-PLAN.md) and this ticket with the verified production state.
+The [README](../../../README.md), [DevOps guide](../../DEVOPS.md#preview-release) and [project plan](../PROJECT-PLAN.md) link to the verified preview or this release record.
+
+## Release record on 2026-12-02
+
+- **Site:** [GitPulse public preview](https://plumbjam.github.io/GitPulse/).
+- **Revision:** `36743832d6fd53e90f39a3291b09a24370c050c7` on `main`. GitHub reports the same tree as the reviewed release branch at `c22b793bee59e4748815709fb65d92f0ce699295`. The merged revision passed hosted CI and produced the `github-pages` artifact. [Main CI run](https://github.com/plumbjam/GitPulse/actions/runs/46904905499)
+- **Deployment:** The manual publish run validated and deployed that same revision. The deploy job completed successfully at 15:20:25 UTC. [Deployment run](https://github.com/plumbjam/GitPulse/actions/runs/46913069391)
+- **Release checks:** Frontend and Worker dependency audits and the release history scan passed during T-002. The demo design and Futuristic listening reviews were approved in T-003 and T-004. The Pages artifact passed its T-005 secret scan and reproducibility checks. [T-002](T-002-harden-release-baseline.md) · [T-003](T-003-design-demo-first-experience.md) · [T-004](T-004-tune-and-verify-playback.md) · [T-005](T-005-prepare-github-pages-release.md)
+- **Live smoke:** Fresh desktop and emulated mobile Chromium sessions passed direct visits and reloads, demo Play/Pause/Stop and moving heartbeat checks. GitHub returned HTTP 200 for the real `plumbjam` profile. Both sessions played its activity under the **Estimated activity** label and returned to the demo. Login and token entry were absent. All seven expected site files returned HTTP 200 with the correct content types. A controlled GitHub rate-limit response showed the retry message and preserved the demo.
+- **Recovery:** This is the first verified deployment. For a release-blocking issue, use the first-release unpublish path in the runbook and verify the public URL. The procedure was reviewed against the release workflow and GitHub guidance. No live rollback was needed. [Recovery instructions](../../DEVOPS.md#recover-the-preview)

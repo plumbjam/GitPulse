@@ -21,84 +21,28 @@ Please preserve these principles:
 
 ---
 
-## Current scope
+## Contribution workflow
 
-The current completed stage is:
+1. Start from `development`. If you have write access, create your branch in this repository. Otherwise fork GitPulse and base your working branch on the upstream `development` branch.
+2. Name the branch `dev/<short-description>`, such as `dev/keyboard-focus`. Keep the PR focused on one change.
+3. Run the [local CI sequence](docs/DEVOPS.md#local-ci-sequence). Open your PR with `development` as the base branch and your `dev/*` branch as the head. For forks, select **compare across forks** in GitHub.
+4. Describe what changed, how you tested it, and any known gaps. Include a screenshot for visual changes or a short recording for audible changes when it helps review. Use sample data in attachments.
+5. A maintainer reviews the contribution and merges it after CI passes. The combined `development` branch is checked again. A maintainer opens a release PR from this repository's `development` branch into `main` and publishes the approved revision through GitHub Pages.
 
-```text
-Stage 4.3 - Audio-reactive heartbeat binding
-```
+GitPulse uses the [MIT License](LICENSE). By submitting a contribution, you agree to license it under MIT and confirm you have the right to share it. Identify any third-party code, audio, artwork or other assets in the PR and include the applicable license and attribution.
 
-This stage includes:
-
-- public GitHub REST repo/language ingestion;
-- multi-account merged datasets;
-- optional GitHub GraphQL contribution calendar fetching;
-- GitHub OAuth login through a Cloudflare Worker broker;
-- session-scoped OAuth token storage with advanced manual token fallback;
-- demo and approximate contribution fallbacks;
-- merged contribution grid rendering;
-- deterministic Tone.js contribution sequencing;
-- full-range contribution playback with one day per audio step;
-- contribution-linked media bar under the grid with dynamic step counts and active step highlighting;
-- branded Sora-based UI polish with the contribution grid and audio player as the primary centrepiece;
-- matching contribution grid tile glow while playback advances;
-- active tile auto-follow inside the scrollable contribution grid;
-- media-style transport controls with Reset, Skip Back, Play/Pause, Stop, and Skip Forward;
-- collapsible Pulse Mixer controls for mood-specific activity-intensity sound mapping;
-- default playback start from the first active contribution day, with quiet timelines falling back to step 0;
-- clickable media segments and contribution grid tiles that cue the playhead without autoplay;
-- pause behavior that preserves the current playhead and stop/reset behavior that returns it to the first active contribution day;
-- one-step skip controls for moving by one contribution day;
-- BPM, reset-to-mood-default, and volume controls in the media bar;
-- a medium-height React Three Fiber visual field below the contribution/audio centrepiece;
-- a stationary baseline with recorded heartbeat readings scrolling right-to-left in a dark monitor shell;
-- a passive analyser bridge tapped from the shared Tone output path;
-- discrete spikes synchronized to scheduled sound attacks, persistent history that freezes on Pause, and reduced-motion support;
-- a static branded fallback card if WebGL or canvas startup is unavailable;
-- Stage 2, 2.5, Stage 3 pure-function tests, and focused audio state/media UI tests.
-
-This stage intentionally does not include:
-
-- full user accounts or database-backed sessions;
-- backend proxies beyond the OAuth broker;
-- private repo detail fetching;
-- downloaded sample packs;
-- AI audio generation;
-- audio export or MIDI export;
-- per-account audio layers;
-- commit/PR/issue-specific sound mapping, which requires richer event-type data;
-- repo/data-driven visual mapping;
-- visible analyser debug panels;
-- export or share flows.
-
----
+For sensitive reports, use the [security policy](SECURITY.md). Keep API credentials, tokens and locally generated configuration out of PRs and attachments.
 
 ## Development setup
 
-From a fresh clone:
+Use Node.js 22. From the repository root:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Before opening a PR, run the full local check suite:
-
-```bash
-npm run format
-npm run lint
-npm run format:check
-npm run typecheck
-npm --prefix worker run typecheck
-npm run test
-npm run build
-```
-
-The root test suite also runs the mocked OAuth broker tests in `worker/test`. Worker typechecking
-requires the dependencies from `worker/package-lock.json`; CI installs and validates both packages.
-
-> Note: the write/fix script is `npm run format`, not `npm run format:write`.
+The local demo and public username lookup can run without credentials. Use the [OAuth guide](docs/OAUTH_SETUP.md) if your change requires the optional authenticated calendar. The [local CI sequence](docs/DEVOPS.md#local-ci-sequence) installs the Worker dependencies for its typecheck. The root test suite also runs the mocked Worker tests.
 
 ---
 
@@ -107,7 +51,7 @@ requires the dependencies from `worker/package-lock.json`; CI installs and valid
 Recommended tools:
 
 - Git for Windows
-- Node.js LTS
+- Node.js 22
 - npm
 - VS Code or another editor
 
@@ -319,7 +263,7 @@ Expected checks:
 
 - pre-commit: staged formatting and lint checks;
 - pre-push: typecheck, tests, and build;
-- CI: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test`, `npm run build`.
+- CI: the [local CI sequence](docs/DEVOPS.md#local-ci-sequence), including both typechecks and the Pages artifact check.
 
 Release labels:
 

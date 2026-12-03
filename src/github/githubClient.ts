@@ -4,9 +4,10 @@ import {
   isGitHubClientError,
   toGitHubClientError,
 } from './githubErrors'
+import type { GitPulseRepo } from '@/domain/gitpulse.types'
 import type {
   GitHubIdentityFetchResult,
-  GitHubRepoLanguageSnapshot,
+  GitHubIdentityFetchSuccess,
   GitHubRepoLanguagesResponse,
   GitHubRepoResponse,
   GitHubUserResponse,
@@ -15,8 +16,17 @@ import type {
 const GITHUB_API_BASE_URL = 'https://api.github.com'
 const GITHUB_ACCEPT_HEADER = 'application/vnd.github+json'
 const GITHUB_USERNAME_REGEX = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/
-const MAX_LANGUAGE_REPOS = 24
-const LANGUAGE_FETCH_CONCURRENCY = 6
+const CACHE_TTL_MS = 5 * 60 * 1000
+const MAX_CACHE_ENTRIES = 32
+export const MAX_LANGUAGE_REPOS = 6
+const LANGUAGE_REQUEST_GAP_MS = 350
+const DEFAULT_RETRY_DELAY_MS = 60 * 1000
+
+const lookupCache = createRequestCache<GitHubIdentityFetchSuccess>()
+const languageCache = createRequestCache<GitHubRepoLanguagesResponse>()
+let languageQueue = Promise.resolve()
+let nextLanguageRequestAt = 0
+let retryAt = 0
 
 export function normaliseGitHubUsernameInput(username: string) {
   return username.trim()
@@ -30,136 +40,147 @@ export function isValidGitHubUsername(username: string) {
   return GITHUB_USERNAME_REGEX.test(normaliseGitHubUsernameInput(username))
 }
 
-export async function fetchGitHubUser(username: string) {
-  return fetchGitHubJson<GitHubUserResponse>(`/users/${username}`, username)
-}
-
-export async function fetchGitHubRepos(username: string) {
-  return fetchGitHubJson<GitHubRepoResponse[]>(
-    `/users/${username}/repos?per_page=100&sort=pushed`,
-    username,
-  )
-}
-
-export async function fetchGitHubRepoLanguages(owner: string, repo: string, username?: string) {
-  return fetchGitHubJson<GitHubRepoLanguagesResponse>(`/repos/${owner}/${repo}/languages`, username)
-}
-
 export async function fetchGitHubIdentityDataset(
   username: string,
 ): Promise<GitHubIdentityFetchResult> {
-  const trimmedUsername = normaliseGitHubUsernameInput(username)
-
-  if (!isValidGitHubUsername(trimmedUsername)) {
+  const key = getGitHubUsernameKey(username)
+  if (!isValidGitHubUsername(key)) {
     return {
       status: 'error',
-      username: trimmedUsername,
-      error: new GitHubClientError({
-        code: 'invalid_username',
-        username: trimmedUsername,
-      }),
+      username: key,
+      error: new GitHubClientError({ code: 'invalid_username', username: key }),
     }
   }
 
   try {
-    const user = await fetchGitHubUser(trimmedUsername)
-    const repos = await fetchGitHubRepos(trimmedUsername)
-    const languageSnapshots = await fetchRepoLanguageSnapshots(repos, user.login)
-
-    const warnings = languageSnapshots.some((snapshot) => snapshot.languageStatus === 'error')
-      ? ['Could not load languages for some repositories.']
-      : []
-
-    return {
-      status: 'success',
-      username: user.login,
-      data: {
-        requestedUsername: trimmedUsername,
-        user,
-        repos: languageSnapshots,
-        warnings,
-        fetchedAt: new Date().toISOString(),
-      },
-    }
+    return await lookupCache(key, async () => {
+      const user = await fetchGitHubJson<GitHubUserResponse>(`/users/${key}`, key)
+      const repos = await fetchGitHubJson<GitHubRepoResponse[]>(
+        `/users/${key}/repos?per_page=100&sort=pushed`,
+        key,
+      )
+      return {
+        status: 'success',
+        username: user.login,
+        data: {
+          requestedUsername: key,
+          user,
+          repos: repos.map((repo) => ({ repo, languages: {}, languageStatus: 'skipped' })),
+          warnings: [],
+          fetchedAt: new Date().toISOString(),
+        },
+      }
+    })
   } catch (error) {
-    return {
-      status: 'error',
-      username: trimmedUsername,
-      error: toGitHubClientError(error, trimmedUsername),
-    }
+    return { status: 'error', username: key, error: toGitHubClientError(error, key) }
   }
 }
 
-async function fetchRepoLanguageSnapshots(repos: GitHubRepoResponse[], username: string) {
-  const reposWithLanguages = repos.slice(0, MAX_LANGUAGE_REPOS)
-  const reposWithoutLanguages = repos.slice(MAX_LANGUAGE_REPOS)
+export async function fetchGitHubLanguageDetails(repos: GitPulseRepo[]) {
+  const languages: Record<string, GitHubRepoLanguagesResponse> = {}
+  let errorMessage: string | undefined
 
-  const loadedSnapshots = await mapWithConcurrency(
-    reposWithLanguages,
-    LANGUAGE_FETCH_CONCURRENCY,
-    async (repo) => {
-      try {
-        const languages = await fetchGitHubRepoLanguages(repo.owner.login, repo.name, username)
-
-        return {
-          repo,
-          languages,
-          languageStatus: 'loaded',
-        } satisfies GitHubRepoLanguageSnapshot
-      } catch {
-        return {
-          repo,
-          languages: {},
-          languageStatus: 'error',
-        } satisfies GitHubRepoLanguageSnapshot
+  for (const repo of repos.slice(0, MAX_LANGUAGE_REPOS)) {
+    const path = `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/languages`
+    try {
+      languages[repo.id] = await languageCache(`${path.toLowerCase()}:${repo.pushedAt}`, () => {
+        const request = languageQueue.then(async () => {
+          const delay = nextLanguageRequestAt - Date.now()
+          if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay))
+          try {
+            return await fetchGitHubJson<GitHubRepoLanguagesResponse>(path)
+          } finally {
+            nextLanguageRequestAt = Date.now() + LANGUAGE_REQUEST_GAP_MS
+          }
+        })
+        languageQueue = request.then(
+          () => undefined,
+          () => undefined,
+        )
+        return request
+      })
+    } catch (error) {
+      const clientError = toGitHubClientError(error)
+      if (clientError.code === 'rate_limited') {
+        errorMessage = createGitHubClientErrorMessage(clientError)
+        break
       }
-    },
-  )
+      errorMessage = 'Some language details could not be loaded. Try again.'
+    }
+  }
 
-  const skippedSnapshots = reposWithoutLanguages.map(
-    (repo) =>
-      ({
-        repo,
-        languages: {},
-        languageStatus: 'skipped',
-      }) satisfies GitHubRepoLanguageSnapshot,
-  )
+  return { languages, errorMessage }
+}
 
-  return [...loadedSnapshots, ...skippedSnapshots]
+function createRequestCache<T>() {
+  const entries = new Map<string, { request: Promise<T>; expiresAt: number }>()
+  return (key: string, load: () => Promise<T>) => {
+    const existing = entries.get(key)
+    if (existing && existing.expiresAt > Date.now()) return existing.request
+
+    entries.delete(key)
+    const entry = { request: load(), expiresAt: Infinity }
+    entries.set(key, entry)
+    void entry.request.then(
+      () => {
+        entry.expiresAt = Date.now() + CACHE_TTL_MS
+        if (entries.size > MAX_CACHE_ENTRIES) {
+          for (const [oldestKey, oldestEntry] of entries) {
+            if (oldestEntry.expiresAt === Infinity) continue
+            entries.delete(oldestKey)
+            if (entries.size <= MAX_CACHE_ENTRIES) break
+          }
+        }
+      },
+      () => entries.delete(key),
+    )
+    return entry.request
+  }
 }
 
 async function fetchGitHubJson<T>(path: string, username?: string): Promise<T> {
-  let response: Response
-
-  try {
-    response = await fetch(`${GITHUB_API_BASE_URL}${path}`, {
-      headers: {
-        Accept: GITHUB_ACCEPT_HEADER,
-      },
-    })
-  } catch {
-    throw new GitHubClientError({
-      code: 'network_error',
-      username,
-    })
+  if (retryAt > Date.now()) {
+    throw new GitHubClientError({ code: 'rate_limited', username, retryAt })
   }
 
-  if (!response.ok) {
-    const responseMessage = await readGitHubErrorMessage(response)
+  let response: Response
+  try {
+    response = await fetch(`${GITHUB_API_BASE_URL}${path}`, {
+      headers: { Accept: GITHUB_ACCEPT_HEADER },
+    })
+  } catch {
+    throw new GitHubClientError({ code: 'network_error', username })
+  }
 
+  const remaining = response.headers.get('x-ratelimit-remaining')
+  const resetAt = remaining === '0' ? Number(response.headers.get('x-ratelimit-reset')) * 1000 : 0
+  if (Number.isFinite(resetAt)) retryAt = Math.max(retryAt, resetAt)
+
+  if (!response.ok) {
     if (response.status === 404) {
-      throw new GitHubClientError({
-        code: 'not_found',
-        username,
-        status: response.status,
-      })
+      throw new GitHubClientError({ code: 'not_found', username, status: response.status })
     }
 
-    if (isGitHubRateLimited(response, responseMessage)) {
+    const responseMessage = await readGitHubErrorMessage(response)
+    const retryAfter = response.headers.get('retry-after')
+    if (
+      response.status === 429 ||
+      (response.status === 403 &&
+        (remaining === '0' || retryAfter || responseMessage?.toLowerCase().includes('rate limit')))
+    ) {
+      const now = Date.now()
+      const retryAfterAt = retryAfter
+        ? /^\d+$/.test(retryAfter)
+          ? now + Number(retryAfter) * 1000
+          : Date.parse(retryAfter)
+        : 0
+      const headerRetryAt = Math.max(retryAt, Number.isFinite(retryAfterAt) ? retryAfterAt : 0)
+      retryAt = headerRetryAt > now ? headerRetryAt : now + DEFAULT_RETRY_DELAY_MS
       throw new GitHubClientError({
         code: 'rate_limited',
         username,
         status: response.status,
+        retryAt,
       })
     }
 
@@ -180,47 +201,11 @@ async function fetchGitHubJson<T>(path: string, username?: string): Promise<T> {
 
 async function readGitHubErrorMessage(response: Response) {
   try {
-    const payload = (await response.clone().json()) as { message?: string }
+    const payload = (await response.json()) as { message?: string }
     return payload.message
   } catch {
     return undefined
   }
-}
-
-function isGitHubRateLimited(response: Response, responseMessage?: string) {
-  if (response.status === 429) {
-    return true
-  }
-
-  if (response.headers.get('x-ratelimit-remaining') === '0') {
-    return true
-  }
-
-  return (
-    response.status === 403 &&
-    typeof responseMessage === 'string' &&
-    responseMessage.toLowerCase().includes('rate limit')
-  )
-}
-
-async function mapWithConcurrency<TItem, TResult>(
-  items: TItem[],
-  concurrency: number,
-  mapper: (item: TItem) => Promise<TResult>,
-) {
-  const results = new Array<TResult>(items.length)
-  let nextIndex = 0
-
-  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (nextIndex < items.length) {
-      const currentIndex = nextIndex
-      nextIndex += 1
-      results[currentIndex] = await mapper(items[currentIndex])
-    }
-  })
-
-  await Promise.all(workers)
-  return results
 }
 
 export { isGitHubClientError }
