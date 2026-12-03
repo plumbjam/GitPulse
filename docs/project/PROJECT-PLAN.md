@@ -33,10 +33,23 @@ Run one ticket per implementation pass and record its actual result before advan
 2. Review desktop and mobile captures and the keyboard path. Listen to the same candidate through real output and record the result.
 3. After publishing is authorised, verify the public URL, asset paths, demo, username lookup and source labels. Record the deployed SHA and rollback procedure.
 
-## After the preview
+## Contribution calendar parity
 
-1. Enable exact GitHub contribution calendars after the Worker, production OAuth app and session flows pass end-to-end checks. [OAuth setup](../OAUTH_SETUP.md) · [Existing GitHub issue](https://github.com/plumbjam/GitPulse/issues/2)
-2. Build distinct sound and visual identities for additional moods using the listening evidence from T-004.
-3. Explore shareable URLs and exports while preserving account and source attribution.
+The signed-out version of GitPulse should show the same dates, daily counts and total as the corresponding signed-out GitHub profile. Optional GitHub sign-in should show the same additional counts GitHub allows that viewer to see. Public lookup stays anonymous through a small backend. A timestamped copy of the last verified public calendar is the outage fallback, within an agreed retention limit. The bundled demo is available when no verified copy can be served. [Scope decision](DECISION-LOG.md#2026-12-02---match-the-corresponding-github-calendar)
+
+| Ticket                                                                                                | Depends on                                          | Initial status | ChatGPT model and effort |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------- | -------------- | ------------------------ |
+| [T-007 Reduce lookup traffic and clarify the estimate](tickets/T-007-reduce-github-lookup-traffic.md) | Current public preview                              | Ready          | GPT-6.2 Sol · High       |
+| [T-008 Prove calendar parity and visibility](tickets/T-008-verify-github-calendar-parity.md)          | Current calendar client                             | Ready          | GPT-6.2 Astra · High     |
+| [T-009 Serve and play verified public calendars](tickets/T-009-serve-verified-public-calendars.md)    | T-008 public parity decision                        | Proposed       | GPT-6.2 Sol · High       |
+| [T-010 Add the signed-in contribution calendar](tickets/T-010-add-signed-in-contribution-calendar.md) | T-008 visibility decision and T-009 public contract | Proposed       | GPT-6.2 Sol · High       |
+| [T-011 Verify and release calendar parity](tickets/T-011-release-contribution-calendar-parity.md)     | T-007 through T-010                                 | Proposed       | GPT-6.2 Sol · High       |
+
+T-007 can ship on its own. T-008 decides whether the supported API and credential meet the parity and privacy requirements before the production backend proceeds. Capture hosted and live verification separately.
+
+## Later work
+
+1. Build distinct sound and visual identities for additional moods using the listening evidence from T-004.
+2. Explore shareable URLs and exports while preserving account and source attribution.
 
 The [decision log](DECISION-LOG.md) records planning assumptions. The [archive](../archive/README.md) preserves the earlier product and delivery plans.
