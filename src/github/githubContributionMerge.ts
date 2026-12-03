@@ -154,6 +154,17 @@ export function mergeContributionCalendars(
     }
   }
 
+  if (uniqueCalendars.length === 1 && uniqueCalendars[0].publicCalendar) {
+    return fillContributionCalendarRange(uniqueCalendars[0])
+  }
+
+  const publicSources = uniqueCalendars.flatMap(({ publicCalendar }) =>
+    publicCalendar ? [publicCalendar] : [],
+  )
+  const staleSources = publicSources.filter(({ stale }) => stale)
+  const oldestSource = (staleSources.length ? staleSources : publicSources).sort((a, b) =>
+    a.observedAt.localeCompare(b.observedAt),
+  )[0]
   const from = uniqueCalendars
     .map((calendar) => calendar.from)
     .sort((left, right) => left.localeCompare(right))[0]
@@ -215,6 +226,7 @@ export function mergeContributionCalendars(
     days: mergedDays,
     sourceUsernames,
     dataSource: calendarDataSource,
+    ...(oldestSource ? { publicCalendar: oldestSource } : {}),
   }
 }
 

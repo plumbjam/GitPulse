@@ -20,3 +20,4 @@ pnpm-debug.log*
 *.tsbuildinfo
 # Cloudflare Wrangler local/dev output
 worker/.wrangler/
+worker/wrangler.toml

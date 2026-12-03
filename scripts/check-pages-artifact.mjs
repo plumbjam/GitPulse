@@ -6,6 +6,19 @@ const base = '/GitPulse/'
 const publicFiles = ['index.html', 'gitpulse-icon.png', 'gitpulse-preview.jpg']
 const generatedAsset = /^assets\/[\w-]+-[\w-]{8}\.(?:css|js|png)$/
 const files = new Set()
+const configuredCalendar = process.env.VITE_GITPULSE_PUBLIC_CALENDAR_URL?.trim()
+const allowedCalendar = configuredCalendar ? new URL(configuredCalendar) : undefined
+if (
+  allowedCalendar &&
+  (allowedCalendar.protocol !== 'https:' ||
+    ['localhost', '127.0.0.1', '[::1]'].includes(allowedCalendar.hostname) ||
+    allowedCalendar.pathname !== '/api/public-calendar' ||
+    allowedCalendar.username ||
+    allowedCalendar.password ||
+    allowedCalendar.search ||
+    allowedCalendar.hash)
+)
+  throw new Error('Invalid public calendar URL for the Pages artifact')
 const htmlReferences = /<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"/g
 const forbiddenContent = [
   ['OAuth connection UI', /GitHubConnectionPanel|github-token-input|Log in with GitHub/],
@@ -13,6 +26,7 @@ const forbiddenContent = [
     'OAuth broker configuration',
     /https?:\/\/[^"'\s]*(?:workers\.dev|\/oauth\/github)|https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?=[:/])/i,
   ],
+  ['Private key', /-----BEGIN (?:RSA )?PRIVATE KEY-----/],
   ['GitHub credential', /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\b/],
   ['source map', /[#@]\s*sourceMappingURL\s*=/],
 ]
@@ -25,7 +39,12 @@ for (const entry of await readdir(output, { recursive: true, withFileTypes: true
   }
   files.add(path)
   if (/\.(?:js|css|html)$/.test(path)) {
-    const content = await readFile(join(output, path), 'utf8')
+    const raw = await readFile(join(output, path), 'utf8')
+    const content = allowedCalendar
+      ? raw
+          .replaceAll('"' + allowedCalendar.href + '"', '""')
+          .replaceAll("'" + allowedCalendar.href + "'", "''")
+      : raw
     for (const [label, pattern] of forbiddenContent) {
       if (pattern.test(content)) throw new Error(label + ' found in ' + path)
     }

@@ -80,8 +80,19 @@ export function ContributionSignalGrid({
                 ? 'Estimated repository activity based on recent public repository push dates.'
                 : calendar.dataSource === 'mixed'
                   ? 'Combined GitHub calendar and estimated activity.'
-                  : 'GitHub contribution calendar.'}
+                  : calendar.publicCalendar
+                    ? 'GitHub contribution calendar. Counts can differ slightly from the GitHub profile.'
+                    : 'GitHub contribution calendar.'}
           </p>
+          {calendar.publicCalendar?.stale ? (
+            <p role="status">
+              Last verified{' '}
+              <time dateTime={calendar.publicCalendar.observedAt}>
+                {new Date(calendar.publicCalendar.observedAt).toLocaleString()}
+              </time>
+              . GitHub is temporarily unavailable.
+            </p>
+          ) : null}
         </div>
         <p className="section-stat">
           <strong>{formatActivityCount(calendar.totalContributions, calendar.dataSource)}</strong> ·{' '}
@@ -115,7 +126,7 @@ export function ContributionSignalGrid({
                 {week.map((day, row) => {
                   if (!day) return <span key={row} className="h-3 w-3" aria-hidden />
                   const className = getContributionCellClassName(
-                    day.intensity,
+                    day.displayIntensity ?? day.intensity,
                     day.date === activeDate,
                     day.date === selectedDate,
                   )

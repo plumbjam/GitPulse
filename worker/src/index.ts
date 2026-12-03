@@ -1,4 +1,9 @@
-type Env = {
+import { PUBLIC_CALENDAR_PATH } from '../../src/github/publicCalendarContract'
+import { publicCalendarRoute, type PublicCalendarBindings } from './publicCalendarCache'
+
+export { PublicCalendarCache } from './publicCalendarCache'
+
+type Env = PublicCalendarBindings & {
   GITHUB_CLIENT_ID: string
   GITHUB_CLIENT_SECRET: string
   ALLOWED_ORIGIN?: string
@@ -18,6 +23,8 @@ const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token'
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url)
+    if (url.pathname === PUBLIC_CALENDAR_PATH) return publicCalendarRoute(request, env)
     const origin = request.headers.get('Origin')
 
     if (request.method === 'OPTIONS') {
@@ -26,8 +33,6 @@ export default {
         headers: buildCorsHeaders(env, origin),
       })
     }
-
-    const url = new URL(request.url)
 
     if (url.pathname !== EXCHANGE_PATH) {
       return jsonResponse({ error: 'Not found.' }, 404, env, origin)
