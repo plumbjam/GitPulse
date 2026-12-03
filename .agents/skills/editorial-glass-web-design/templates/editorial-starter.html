@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Northline — An editorial web design study</title>
+    <meta
+      name="description"
+      content="A fictional, self-contained example of an editorial website with subtle glass surfaces."
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #171d1a;
+        --muted: #4b5850;
+        --paper: #f5f5ee;
+        --surface: #fffef9;
+        --line: #d7ddd4;
+        --accent: #c8ef75;
+        --night: #12231e;
+        --on-night: #edf4eb;
+        --gutter: clamp(1.25rem, 4vw, 4.5rem);
+        --content: 80rem;
+        --radius: 1.25rem;
+        --shadow: 0 16px 48px rgb(22 37 29 / 0.08);
+        --ease: cubic-bezier(0.2, 0.7, 0.25, 1);
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-padding-top: 7rem;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        line-height: 1.55;
+      }
+      a {
+        color: inherit;
+        text-decoration-thickness: 0.075em;
+        text-underline-offset: 0.2em;
+      }
+      :focus-visible {
+        outline: 3px solid #176a48;
+        outline-offset: 4px;
+      }
+      .skip {
+        position: fixed;
+        top: 0.5rem;
+        left: 0.5rem;
+        z-index: 20;
+        padding: 0.8rem 1rem;
+        background: white;
+        color: var(--ink);
+        transform: translateY(-180%);
+      }
+      .skip:focus {
+        transform: none;
+      }
+      .wrap {
+        width: min(var(--content), calc(100% - var(--gutter) * 2));
+        margin-inline: auto;
+      }
+      .header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        padding: 1rem var(--gutter) 0;
+      }
+      .nav-shell {
+        width: min(var(--content), 100%);
+        min-height: 4.2rem;
+        margin-inline: auto;
+        padding: 0.7rem 1rem 0.7rem 1.2rem;
+        display: flex;
+        align-items: center;
+        gap: 1.8rem;
+        border: 1px solid #d5ddd1;
+        border-radius: 1rem;
+        background: #f9fbf5;
+        box-shadow: var(--shadow);
+      }
+      @supports (backdrop-filter: blur(1px)) {
+        .nav-shell {
+          background: rgb(249 251 245 / 0.92);
+          backdrop-filter: blur(18px) saturate(1.3);
+        }
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+        font-weight: 750;
+        letter-spacing: -0.035em;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .brand-mark {
+        width: 1.65rem;
+        height: 1.65rem;
+        display: grid;
+        place-items: center;
+        background: var(--night);
+        color: var(--accent);
+        border-radius: 0.45rem;
+        font-size: 0.85rem;
+      }
+      .desktop-nav {
+        display: flex;
+        align-items: center;
+        gap: 1.75rem;
+        margin-left: auto;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+      .desktop-nav a {
+        text-decoration: none;
+      }
+      .desktop-nav a:hover {
+        text-decoration: underline;
+      }
+      .button {
+        min-height: 2.85rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.8rem;
+        border: 1px solid transparent;
+        border-radius: 99rem;
+        padding: 0.7rem 1.15rem;
+        background: var(--night);
+        color: white;
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 650;
+        text-decoration: none;
+      }
+      .button:hover {
+        background: #28523f;
+      }
+      .button--light {
+        background: var(--accent);
+        color: #17241a;
+      }
+      .button--light:hover {
+        background: #dcf4ac;
+      }
+      .button--outline {
+        background: transparent;
+        color: var(--ink);
+        border-color: #9daaa0;
+      }
+      .button--outline:hover {
+        background: #e6ece2;
+      }
+      .mobile-nav {
+        display: none;
+        margin-left: auto;
+        position: relative;
+      }
+      .mobile-nav summary {
+        cursor: pointer;
+        list-style: none;
+        padding: 0.6rem 0.8rem;
+        font-weight: 650;
+        border: 1px solid var(--line);
+        border-radius: 99rem;
+      }
+      .mobile-nav summary::-webkit-details-marker {
+        display: none;
+      }
+      .mobile-panel {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 1rem);
+        width: min(20rem, calc(100vw - 3rem));
+        padding: 0.6rem;
+        border: 1px solid var(--line);
+        border-radius: 1rem;
+        background: #fbfcf8;
+        box-shadow: var(--shadow);
+      }
+      .mobile-panel a {
+        display: block;
+        padding: 0.8rem 1rem;
+        border-radius: 0.6rem;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .mobile-panel a:hover {
+        background: #e9eee5;
+      }
+      main {
+        overflow: clip;
+      }
+      section {
+        scroll-margin-top: 7rem;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+        gap: clamp(2rem, 6vw, 6rem);
+        align-items: center;
+        padding-block: clamp(5rem, 9vw, 9rem) clamp(5rem, 8vw, 8rem);
+      }
+      .eyebrow {
+        margin: 0 0 1.35rem;
+        color: #42584a;
+        font-size: 0.75rem;
+        font-weight: 750;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+      h1 {
+        max-width: 10ch;
+        margin-bottom: 1.5rem;
+        font-size: clamp(3.2rem, 7.3vw, 7rem);
+        line-height: 0.96;
+        letter-spacing: -0.065em;
+      }
+      h1 span {
+        color: #397348;
+      }
+      .lede {
+        max-width: 35rem;
+        margin-bottom: 2rem;
+        color: var(--muted);
+        font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+      }
+      .hero-art {
+        position: relative;
+        min-height: clamp(25rem, 42vw, 37rem);
+        overflow: hidden;
+        border-radius: 1.7rem;
+        background: #1d392c;
+        color: white;
+      }
+      .hero-art::before {
+        content: '';
+        position: absolute;
+        width: 85%;
+        aspect-ratio: 1;
+        left: 16%;
+        top: -3%;
+        border: 1px solid rgb(225 255 214 / 0.34);
+        border-radius: 50%;
+        box-shadow:
+          0 0 0 3rem rgb(223 255 214 / 0.035),
+          0 0 0 6rem rgb(223 255 214 / 0.035),
+          0 0 0 9rem rgb(223 255 214 / 0.035);
+      }
+      .hero-art::after {
+        content: '';
+        position: absolute;
+        width: 36%;
+        aspect-ratio: 1;
+        top: 17%;
+        right: 15%;
+        border-radius: 50%;
+        background: #c8ef75;
+        box-shadow: 0 0 90px rgb(200 239 117 / 0.22);
+      }
+      .art-label {
+        position: absolute;
+        left: 2rem;
+        bottom: 2rem;
+        z-index: 1;
+        display: grid;
+        gap: 0.3rem;
+        max-width: 16rem;
+      }
+      .art-label small {
+        color: #c1d9c9;
+        font-size: 0.72rem;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+      .art-label strong {
+        font-size: 1.4rem;
+        letter-spacing: -0.03em;
+      }
+      .intro-strip {
+        padding-block: 1.4rem;
+        border-block: 1px solid var(--line);
+        color: var(--muted);
+      }
+      .strip-inner {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.7rem 2rem;
+        font-size: 0.87rem;
+      }
+      .strip-inner strong {
+        color: var(--ink);
+      }
+      .section {
+        padding-block: clamp(5rem, 9vw, 8rem);
+      }
+      .section-heading {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2rem;
+        align-items: end;
+        margin-bottom: 3rem;
+      }
+      h2 {
+        margin-bottom: 0;
+        max-width: 14ch;
+        font-size: clamp(2.4rem, 4.7vw, 4.8rem);
+        line-height: 1.02;
+        letter-spacing: -0.055em;
+      }
+      .section-heading > p {
+        max-width: 34rem;
+        margin: 0;
+        color: var(--muted);
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+      }
+      .card {
+        min-height: 16rem;
+        padding: 1.7rem;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--surface);
+      }
+      .card-number {
+        color: #5a695e;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+      }
+      .card h3 {
+        margin: auto 0 0.6rem;
+        padding-top: 3rem;
+        font-size: 1.35rem;
+        letter-spacing: -0.035em;
+      }
+      .card p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .feature {
+        background: var(--night);
+        color: var(--on-night);
+      }
+      .feature-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 3rem;
+        align-items: start;
+      }
+      .feature .eyebrow {
+        color: #c8ddca;
+      }
+      .feature h2 {
+        max-width: 13ch;
+      }
+      .feature p {
+        max-width: 34rem;
+        color: #c3d6c9;
+      }
+      .feature .button {
+        margin-top: 1rem;
+      }
+      .faq-list {
+        max-width: 50rem;
+        margin-top: 3rem;
+        border-top: 1px solid var(--line);
+      }
+      .faq-list details {
+        border-bottom: 1px solid var(--line);
+      }
+      .faq-list summary {
+        position: relative;
+        padding: 1.3rem 2.5rem 1.3rem 0;
+        cursor: pointer;
+        font-weight: 700;
+        list-style: none;
+      }
+      .faq-list summary::-webkit-details-marker {
+        display: none;
+      }
+      .faq-list summary::after {
+        content: '+';
+        position: absolute;
+        right: 0.3rem;
+        font-size: 1.4rem;
+        line-height: 1;
+      }
+      .faq-list details[open] summary::after {
+        content: '−';
+      }
+      .faq-list p {
+        max-width: 42rem;
+        color: var(--muted);
+      }
+      footer {
+        padding-block: 2rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.87rem;
+      }
+      footer .wrap {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 1rem;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .button {
+          transition:
+            background-color 0.18s var(--ease),
+            transform 0.18s var(--ease);
+        }
+        .button:active {
+          transform: scale(0.98);
+        }
+        .hero-copy {
+          animation: enter 0.7s var(--ease) both;
+        }
+        @keyframes enter {
+          from {
+            opacity: 0.25;
+            transform: translateY(14px);
+          }
+          to {
+            opacity: 1;
+            transform: none;
+          }
+        }
+      }
+      @media (max-width: 760px) {
+        .desktop-nav,
+        .desktop-cta {
+          display: none;
+        }
+        .mobile-nav {
+          display: block;
+        }
+        .hero,
+        .section-heading,
+        .feature-grid {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          gap: 2.5rem;
+          padding-block: 4rem 5rem;
+        }
+        .hero-art {
+          min-height: 24rem;
+        }
+        .cards {
+          grid-template-columns: 1fr;
+        }
+        .card {
+          min-height: 13rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="header">
+      <div class="nav-shell">
+        <a class="brand" href="#top" aria-label="Northline, back to top"
+          ><span class="brand-mark" aria-hidden="true">N</span>Northline<span aria-hidden="true"
+            >.</span
+          ></a
+        >
+        <nav class="desktop-nav" aria-label="Main navigation">
+          <a href="#approach">Approach</a><a href="#principles">Principles</a
+          ><a href="#questions">Questions</a>
+        </nav>
+        <a class="button desktop-cta" href="#approach"
+          >Explore the idea <span aria-hidden="true">↗</span></a
+        >
+        <details class="mobile-nav">
+          <summary>Menu</summary>
+          <nav class="mobile-panel" aria-label="Mobile navigation">
+            <a href="#approach">Approach</a><a href="#principles">Principles</a
+            ><a href="#questions">Questions</a>
+          </nav>
+        </details>
+      </div>
+    </header>
+    <main id="main">
+      <section class="hero wrap" id="top" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">A fictional design study · 01</p>
+          <h1 id="hero-title">Make room for <span>better ideas.</span></h1>
+          <p class="lede">
+            A thoughtful digital experience should feel clear from the first moment—and rewarding
+            the longer you stay.
+          </p>
+          <div class="actions">
+            <a class="button" href="#approach"
+              >Explore the approach <span aria-hidden="true">↘</span></a
+            ><a class="button button--outline" href="#questions">How it works</a>
+          </div>
+        </div>
+        <div
+          class="hero-art"
+          role="img"
+          aria-label="Abstract illustration of a light green circle surrounded by soft concentric rings on a dark green background"
+        >
+          <div class="art-label">
+            <small>Designed with intention</small><strong>Clarity is a feeling, too.</strong>
+          </div>
+        </div>
+      </section>
+      <div class="intro-strip">
+        <div class="wrap strip-inner">
+          <strong>An independently authored demo</strong
+          ><span>One cohesive idea, built from simple parts.</span
+          ><span>No external assets or dependencies.</span>
+        </div>
+      </div>
+      <section class="section wrap" id="approach" aria-labelledby="approach-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">The approach</p>
+            <h2 id="approach-title">Less noise. More meaning.</h2>
+          </div>
+          <p>
+            Good design makes the next step obvious without making everything else feel ordinary.
+            Each detail has a job, and nothing needs to shout.
+          </p>
+        </div>
+        <div class="cards">
+          <article class="card">
+            <span class="card-number">01 / HIERARCHY</span>
+            <h3>Lead with the idea</h3>
+            <p>Confident type and useful words guide attention before decoration gets a turn.</p>
+          </article>
+          <article class="card">
+            <span class="card-number">02 / MATERIAL</span>
+            <h3>Keep the texture quiet</h3>
+            <p>
+              Subtle layers and considered surfaces give the interface depth without stealing focus.
+            </p>
+          </article>
+          <article class="card">
+            <span class="card-number">03 / MOMENTUM</span>
+            <h3>Make motion matter</h3>
+            <p>Responsive feedback adds polish while respecting the way people choose to browse.</p>
+          </article>
+        </div>
+      </section>
+      <section class="section feature" id="principles" aria-labelledby="principles-title">
+        <div class="wrap feature-grid">
+          <div>
+            <p class="eyebrow">Built to adapt</p>
+            <h2 id="principles-title">A system, not a costume.</h2>
+          </div>
+          <div>
+            <p>
+              This fictional example demonstrates a transferable design language. Change the story,
+              palette, layout and components to fit the real brand and task.
+            </p>
+            <p>
+              For an application, protect reading space, keep critical actions immediate and make
+              important states unmistakable.
+            </p>
+            <a class="button button--light" href="#questions"
+              >Read the notes <span aria-hidden="true">↘</span></a
+            >
+          </div>
+        </div>
+      </section>
+      <section class="section wrap" id="questions" aria-labelledby="questions-title">
+        <p class="eyebrow">A few useful notes</p>
+        <h2 id="questions-title">Questions worth asking.</h2>
+        <div class="faq-list">
+          <details>
+            <summary>Is this a finished product?</summary>
+            <p>
+              No. It is an independently authored starter with fictional copy. Replace it with
+              approved, accurate content and implement the requested product features.
+            </p>
+          </details>
+          <details>
+            <summary>Does this depend on external libraries?</summary>
+            <p>
+              No. The example uses HTML and CSS, with a small optional script for mobile menu
+              convenience. It does not load external fonts or images.
+            </p>
+          </details>
+          <details>
+            <summary>What makes a similar design successful?</summary>
+            <p>
+              Thoughtful hierarchy, accessible contrast, useful content, responsive behaviour and
+              interactions that work—not visual effects alone.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <span>Northline is a fictional example.</span><a href="#top">Back to top ↑</a>
+      </div>
+    </footer>
+    <script>
+      // Progressive enhancement: the native menu remains usable without JS.
+      const menu = document.querySelector('.mobile-nav')
+      if (menu) {
+        menu.querySelectorAll('a').forEach((link) =>
+          link.addEventListener('click', () => {
+            menu.open = false
+          }),
+        )
+        menu.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && menu.open) {
+            menu.open = false
+            menu.querySelector('summary').focus()
+          }
+        })
+      }
+    </script>
+  </body>
+</html>

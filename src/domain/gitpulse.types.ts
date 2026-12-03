@@ -60,6 +60,7 @@ export type GitPulseContributionDay = {
   date: string
   contributionCount: number
   intensity: GitPulseContributionIntensity
+  displayIntensity?: GitPulseContributionIntensity
   sourceUsernames: string[]
   perIdentityCounts: Record<string, number>
   dataSource: GitPulseContributionDataSource
@@ -69,6 +70,7 @@ export type GitPulseContributionCalendar = {
   from: string
   to: string
   totalContributions: number
+  publicCalendar?: { observedAt: string; stale: boolean }
   days: GitPulseContributionDay[]
   sourceUsernames: string[]
   dataSource: GitPulseContributionDataSource

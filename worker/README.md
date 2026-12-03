@@ -1,8 +1,20 @@
-# GitPulse OAuth Worker
+# GitPulse Worker
 
-This Cloudflare Worker exchanges a GitHub OAuth `code` for an access token. It keeps the GitHub OAuth client secret outside the GitHub Pages frontend.
+This Cloudflare Worker serves verified public contribution calendars and provides a separate OAuth code exchange for development. Both credentials stay outside the GitHub Pages frontend.
 
-## Endpoint
+## Public calendar setup
+
+Create a dedicated GitHub App with no repository or account permissions and webhooks disabled. Install it on a test account and confirm that its installation shows **No repositories**. Generate a private key. The Worker checks the minted token's permissions and repository access before making GraphQL queries. [GitHub App authentication](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation)
+
+Copy `wrangler.toml.example` to `wrangler.toml` in `worker/` if there is no local configuration. The example enables `nodejs_compat` and registers the SQLite Durable Object migration. Set `PUBLIC_CALENDAR_ORIGINS` to the comma-separated frontend origins for the environment. Put the test configuration in the ignored `worker/.dev.vars` file. Use the GitHub App's client ID, the installation ID, and the full PEM text as the quoted multiline `PUBLIC_GITHUB_APP_PRIVATE_KEY` value. The [example](.dev.vars.example) lists the settings. For a hosted Worker, set the private key through Wrangler secrets.
+
+Run `npm ci` and `npm run dev` in `worker/`. From the repository root, point Vite at `http://localhost:8787/api/public-calendar` using `VITE_GITPULSE_PUBLIC_CALENDAR_URL` and run `npm run dev`. Use the local frontend origin listed in the Worker configuration. Pages builds require an HTTPS endpoint.
+
+`GET /api/public-calendar?username=<login>` accepts a single GitHub username and returns the GitHub login, date window, daily counts and levels, verification time, and stale status. The service uses one or two fixed GraphQL queries per cold refresh and zero upstream requests on fresh hits. Token minting and the repository access check are reused until the token nears expiry. The shared cache holds up to 256 username/date-window snapshots and coalesces duplicate requests. One-minute windows reserve at most 30 query points, with up to four refreshes in flight. The measured test-installation cost was one point per query out of 5,000 available per hour. [T-008 measurements](../docs/project/tickets/T-008-verify-github-calendar-parity.md)
+
+The Worker respects GitHub's retry time and applies a shared cooldown after transient failures. Entries are fresh for 15 minutes. During an outage, an eligible public-only entry from the same date window can be served stale for up to 24 hours from verification. Entries containing anonymous counts that users opted to share on their profile expire at 15 minutes. Definitive missing or inaccessible profiles invalidate the matching entry. Responses use `Cache-Control: no-store` so the shared Worker cache controls retention.
+
+## OAuth exchange endpoint
 
 ```text
 POST /oauth/github/exchange
@@ -35,7 +47,7 @@ Failure:
 }
 ```
 
-## Local Setup
+## OAuth local setup
 
 ```bash
 cd worker
@@ -59,13 +71,13 @@ From the repository root, with existing root and Worker dependencies installed:
 
 ```bash
 npm --prefix worker run typecheck
-npm run test -- worker/test/index.test.ts
+npm run test -- worker/test/index.test.ts worker/test/publicCalendar.test.ts
 ```
 
 The broker tests mock all upstream requests and use synthetic credentials. They run in the root
 test suite and CI. Upstream network/HTTP failures return a CORS-enabled JSON error with status 502.
 
-## Deploy
+## Deploy the OAuth broker
 
 ```bash
 cd worker

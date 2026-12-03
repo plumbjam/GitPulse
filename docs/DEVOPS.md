@@ -46,6 +46,12 @@ The [CI workflow](../.github/workflows/ci.yml) builds the Pages preview on pull 
 
 Run `npm.cmd run preview -- --host localhost --strictPort` after the local CI sequence and open `http://localhost:4173/GitPulse/`. Expect the demo player, username input, built CSS and JS, favicon and social image. The artifact checker enforces the static file list and HTML asset paths and checks for source maps, the connection UI, OAuth broker URLs and common GitHub credential formats.
 
+### Verify the public calendar service
+
+Follow the [Worker setup](../worker/README.md#public-calendar-setup) with a dedicated test installation. Verify a cold lookup and a warm repeat for the same username. Then check a reference profile on desktop and mobile, cue a date from the grid, and verify that it selects the matching audio step. The browser uses a public URL supplied as `VITE_GITPULSE_PUBLIC_CALENDAR_URL`.
+
+For a Pages artifact, set `VITE_GITPULSE_PUBLIC_CALENDAR_URL` to the same public HTTPS endpoint ending in `/api/public-calendar` for both the build and `node scripts/check-pages-artifact.mjs`. The `CI` workflow reads this URL from the repository Actions variable `PUBLIC_CALENDAR_URL`. With the variable unset, Pages continues to build the demo and the labelled REST estimate. Configure the public URL after the Worker passes the release smoke checks in [T-011](project/tickets/T-011-release-contribution-calendar-parity.md). Keep the GitHub App private key in Worker secrets.
+
 ### Publish the approved revision
 
 1. Open a release PR from `development` to `main`. Confirm green CI and merge it with a merge commit. Confirm green CI for the resulting full `main` commit SHA. On the successful run, find the `github-pages` artifact under **Artifacts**.

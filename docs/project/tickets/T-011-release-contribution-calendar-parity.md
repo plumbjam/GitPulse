@@ -29,7 +29,7 @@ Confirm publication authority and the approved frontend and backend revisions at
 
 ## Acceptance Criteria
 
-- [ ] Both viewer modes match the GitHub reference window and drive correct grid, playback and heartbeat behavior. Public lookup never exposes signed-in activity.
+- [ ] Both viewer modes use the verified GitHub reference window and drive correct grid, playback and heartbeat behavior. Public count differences fit the tolerance recorded in T-008. Public lookup never exposes signed-in activity.
 - [ ] Rate, cache and fallback checks pass and the rollback can restore a compatible frontend/backend combination.
 - [ ] The release record distinguishes verified candidate checks from actual live smoke results and includes deployed revisions, run links and open limitations.
 

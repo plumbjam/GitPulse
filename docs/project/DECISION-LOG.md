@@ -1,5 +1,23 @@
 # GitPulse decision log
 
+## 2026-12-03 - Accept small differences in public calendar counts
+
+- **Status:** Accepted by the owner for public accuracy. The controlled public visibility check passed.
+- **Context:** The dedicated GitHub App returned daily counts and levels, with observed total differences up to 2.77% against signed-out profiles. In a stable 2025 sample, day counts differed by at most two.
+- **Decision:** Use the GitHub API series as returned. For the reference profiles, use about 5% total difference as the working review tolerance, confirm the agreed dates and spot-check individual days. The quiet reference remains at zero. Label the source and explain that profile counts can differ slightly.
+- **Result:** After the controlled account disabled private contribution sharing, both the signed-out profile and fresh installation-token responses returned one contribution, and both API windows returned zero restricted counts.
+- **Consequences:** T-009 can proceed with the tested public credential. It must verify the cache behavior when visibility changes. The signed-in authorization test remains separate.
+- **References:** [T-008](tickets/T-008-verify-github-calendar-parity.md#revised-public-accuracy-decision) · [Earlier exact-parity gate](#2026-12-03---hold-the-calendar-backend-for-authenticated-parity-evidence).
+
+## 2026-12-03 - Hold the calendar backend for authenticated parity evidence
+
+- **Status:** Pending verification.
+- **Context:** Signed-out Chromium established profile baselines and showed that GitHub's rolling grid and GitPulse's default query have different visible start dates. The existing client does not read GitHub's relative contribution levels.
+- **Decision:** Keep the public backend and signed-in implementation gated until a dedicated public credential and a consenting viewer are compared against the corresponding GitHub views. Treat a zero-filled or partial response as insufficient evidence.
+- **Result:** A zero-repository installation token returned complete date ranges at one point each. For a fixed calendar year its counts differed from the signed-out profile, so it failed the exact public parity check.
+- **Consequences:** T-009 remains gated. Verify a supported alternative and test the consenting viewer's permissions separately. The live preview retains the T-007 estimate.
+- **References:** [T-008 findings and controlled comparisons](tickets/T-008-verify-github-calendar-parity.md#findings-on-2026-12-03).
+
 ## 2026-12-02 - Match the corresponding GitHub calendar
 
 - **Status:** Accepted by the owner.
