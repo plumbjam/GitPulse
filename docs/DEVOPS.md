@@ -18,6 +18,10 @@ node scripts/check-pages-artifact.mjs
 
 On other platforms use `npm`. The [contributor guide](../CONTRIBUTING.md#git-hooks-ci-and-labels) documents hooks and release labels. CI and [version tagging](../.github/workflows/version-tag.yml) are separate from publishing the site.
 
+After switching to a branch with a different lockfile, rerun both clean installs so the hooks use that branch’s dependency versions.
+
+The Version Tag workflow advances Git tags on `main`. The version printed by npm scripts comes from `package.json` and changes when that file is updated.
+
 ## Set up contributor branches
 
 This setup PR goes directly into `main` because it adds the integration workflow. Once it has merged:
