@@ -1,5 +1,14 @@
 # GitPulse decision log
 
+## 2026-12-02 - Match the corresponding GitHub calendar
+
+- **Status:** Accepted by the owner.
+- **Context:** The initial preview estimates activity from repository timestamps. Comparing `cheshire137` against GitHub exposed sparse coverage and a label that presents weighted values as push counts. A lookup can make up to 26 requests.
+- **Decision:** Keep public username playback available without sign-in and use a small backend to match the signed-out GitHub calendar. Offer optional GitHub sign-in to match the counts available to that viewer. During upstream failures, use the eligible last verified public calendar with its observation timestamp. Keep the demo available when no verified copy can be served.
+- **Rationale:** Matching GitHub's viewer context and date range makes the calendar a reliable musical source. Viewer-specific data stays separate from the cache shared by signed-out visitors.
+- **Consequences:** Ship the lookup traffic and label fixes independently. Verify credential suitability, visibility and calendar parity before building the production service. Record the cache and authorization boundaries in T-008 before enabling either calendar mode.
+- **References:** [Work package](PROJECT-PLAN.md#contribution-calendar-parity), [GitHub profile visibility](https://docs.github.com/en/account-and-profile/reference/profile-contributions-reference#who-can-see-your-contributions-and-achievements) and [existing OAuth issue](https://github.com/plumbjam/GitPulse/issues/2).
+
 ## 2026-12-02 - Validate and publish the Pages preview in one workflow
 
 - **Status:** Accepted.
