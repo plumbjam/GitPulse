@@ -1,5 +1,14 @@
 # GitPulse decision log
 
+## 2026-12-03 - Isolate the signed-in calendar from the public cache
+
+- **Status:** Implemented locally. Controlled live comparison pending.
+- **Decision:** Exchange a PKCE authorization code in the Worker with an OAuth App that requests `read:user`. Query the consenting account's own GitHub calendar through `viewer`. Return the calendar with a short expiry and keep it in browser memory.
+- **Rationale:** The public lookup keeps its separate installation credential and shared cache. The signed-in Worker response can omit both the GitHub access token and repository details. [GitHub OAuth authorization](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) · [GitHub contribution collection](https://docs.github.com/en/graphql/reference/users#contributionscollection)
+- **Consequences:** The public view remains available. Enabling the signed-in Pages build requires a configured public endpoint and explicit viewer settings. The live same-viewer comparison remains a release gate.
+- **References:** [T-010](tickets/T-010-add-signed-in-contribution-calendar.md).
+- **Follow-up on 4 December 2026:** The owner verified the local signed-in comparison and return to public view. The hosted comparison remains part of T-011.
+
 ## 2026-12-03 - Accept small differences in public calendar counts
 
 - **Status:** Accepted by the owner for public accuracy. The controlled public visibility check passed.

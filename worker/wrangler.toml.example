@@ -13,6 +13,7 @@ tag = "public-calendar-v1"
 new_sqlite_classes = ["PublicCalendarCache"]
 
 [vars]
+GITHUB_VIEWER_CALENDAR_ENABLED = "false"
 PUBLIC_CALENDAR_ORIGINS = "https://plumbjam.github.io,http://localhost:5173,http://localhost:4173"
 GITHUB_CLIENT_ID = "your-public-client-id"
 ALLOWED_ORIGIN = "https://plumbjam.github.io"

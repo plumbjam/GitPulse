@@ -9,6 +9,7 @@ type ContributionSignalGridProps = {
   activeDate?: string
   selectedDate?: string
   onSelectDate?: (date: string) => void
+  viewerLogin?: string
 }
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -24,6 +25,7 @@ export function ContributionSignalGrid({
   calendar,
   selectedDate,
   onSelectDate,
+  viewerLogin,
 }: ContributionSignalGridProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const [focusedDate, setFocusedDate] = useState<string>()
@@ -74,15 +76,17 @@ export function ContributionSignalGrid({
         <div>
           <h2 id="contribution-grid-title">Contribution signal grid</h2>
           <p>
-            {calendar.dataSource === 'demo'
-              ? 'Demo activity from two fictional GitHub profiles.'
-              : calendar.dataSource === 'approximate'
-                ? 'Estimated repository activity based on recent public repository push dates.'
-                : calendar.dataSource === 'mixed'
-                  ? 'Combined GitHub calendar and estimated activity.'
-                  : calendar.publicCalendar
-                    ? 'GitHub contribution calendar. Counts can differ slightly from the GitHub profile.'
-                    : 'GitHub contribution calendar.'}
+            {viewerLogin
+              ? `GitHub calendar visible to @${viewerLogin}.`
+              : calendar.dataSource === 'demo'
+                ? 'Demo activity from two fictional GitHub profiles.'
+                : calendar.dataSource === 'approximate'
+                  ? 'Estimated repository activity based on recent public repository push dates.'
+                  : calendar.dataSource === 'mixed'
+                    ? 'Combined GitHub calendar and estimated activity.'
+                    : calendar.publicCalendar
+                      ? 'GitHub contribution calendar. Counts can differ slightly from the GitHub profile.'
+                      : 'GitHub contribution calendar.'}
           </p>
           {calendar.publicCalendar?.stale ? (
             <p role="status">

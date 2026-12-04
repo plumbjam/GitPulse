@@ -1,6 +1,6 @@
 # GitPulse Worker
 
-This Cloudflare Worker serves verified public contribution calendars and provides a separate OAuth code exchange for development. Both credentials stay outside the GitHub Pages frontend.
+This Cloudflare Worker serves verified public contribution calendars and optional viewer calendars. The public installation credential and the OAuth App secret stay outside the GitHub Pages frontend.
 
 ## Public calendar setup
 
@@ -14,7 +14,11 @@ Run `npm ci` and `npm run dev` in `worker/`. From the repository root, point Vit
 
 The Worker respects GitHub's retry time and applies a shared cooldown after transient failures. Entries are fresh for 15 minutes. During an outage, an eligible public-only entry from the same date window can be served stale for up to 24 hours from verification. Entries containing anonymous counts that users opted to share on their profile expire at 15 minutes. Definitive missing or inaccessible profiles invalidate the matching entry. Responses use `Cache-Control: no-store` so the shared Worker cache controls retention.
 
-## OAuth exchange endpoint
+## Signed-in calendar endpoint
+
+When `GITHUB_VIEWER_CALENDAR_ENABLED=true`, `POST /oauth/github/calendar` accepts a one-time code, PKCE verifier and exact allowed redirect URI from the configured frontend origin. It exchanges the code server-side, requires the `read:user` grant and fetches the consenting account's own calendar. The response contains only calendar data and its expiry, with `Cache-Control: no-store`. The signed-in path bypasses the public cache and disables the developer token exchange on that Worker. [Local OAuth and release settings](../docs/OAUTH_SETUP.md)
+
+## Developer OAuth exchange endpoint
 
 ```text
 POST /oauth/github/exchange

@@ -68,23 +68,9 @@ export async function loadPublicCalendarIdentity(
     throw new GitHubClientError({ code: 'calendar_unavailable' })
   }
 
-  const source = { observedAt: result.observedAt, stale: result.stale }
   const calendar: GitPulseContributionCalendar = {
-    from: result.from,
-    to: result.to,
-    totalContributions: result.days.reduce((sum, day) => sum + day.count, 0),
-    dataSource: 'graphql',
-    publicCalendar: source,
-    sourceUsernames: [result.login],
-    days: result.days.map(({ date, count, level }) => ({
-      date,
-      contributionCount: count,
-      intensity: getContributionIntensity(count),
-      displayIntensity: GITHUB_CALENDAR_LEVELS.indexOf(level) as 0 | 1 | 2 | 3 | 4,
-      sourceUsernames: [result.login],
-      perIdentityCounts: { [result.login]: count },
-      dataSource: 'graphql',
-    })),
+    ...toContributionCalendar(result),
+    publicCalendar: { observedAt: result.observedAt, stale: result.stale },
   }
 
   // Keep the existing repository insights when REST responds promptly.
@@ -117,5 +103,26 @@ export async function loadPublicCalendarIdentity(
     days: [],
     warnings: ['Repository details are unavailable.'],
     contributionCalendar: calendar,
+  }
+}
+
+export function toContributionCalendar(
+  result: Omit<PublicCalendar, 'stale'>,
+): GitPulseContributionCalendar {
+  return {
+    from: result.from,
+    to: result.to,
+    totalContributions: result.days.reduce((sum, day) => sum + day.count, 0),
+    dataSource: 'graphql',
+    sourceUsernames: [result.login],
+    days: result.days.map(({ date, count, level }) => ({
+      date,
+      contributionCount: count,
+      intensity: getContributionIntensity(count),
+      displayIntensity: GITHUB_CALENDAR_LEVELS.indexOf(level) as 0 | 1 | 2 | 3 | 4,
+      sourceUsernames: [result.login],
+      perIdentityCounts: { [result.login]: count },
+      dataSource: 'graphql',
+    })),
   }
 }

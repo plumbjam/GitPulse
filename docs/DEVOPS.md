@@ -52,6 +52,8 @@ Follow the [Worker setup](../worker/README.md#public-calendar-setup) with a dedi
 
 For a Pages artifact, set `VITE_GITPULSE_PUBLIC_CALENDAR_URL` to the same public HTTPS endpoint ending in `/api/public-calendar` for both the build and `node scripts/check-pages-artifact.mjs`. The `CI` workflow reads this URL from the repository Actions variable `PUBLIC_CALENDAR_URL`. With the variable unset, Pages continues to build the demo and the labelled REST estimate. Configure the public URL after the Worker passes the release smoke checks in [T-011](project/tickets/T-011-release-contribution-calendar-parity.md). Keep the GitHub App private key in Worker secrets.
 
+To validate a signed-in candidate, supply `VITE_GITPULSE_VIEWER_CALENDAR_URL` and `VITE_GITPULSE_VIEWER_CLIENT_ID` to both the Pages build and the artifact checker, alongside the public calendar URL. CI reads the viewer settings from `VIEWER_CALENDAR_URL` and `VIEWER_CLIENT_ID`. Leave the viewer settings unset for the public preview. [OAuth setup and consent checks](OAUTH_SETUP.md)
+
 ### Publish the approved revision
 
 1. Open a release PR from `development` to `main`. Confirm green CI and merge it with a merge commit. Confirm green CI for the resulting full `main` commit SHA. On the successful run, find the `github-pages` artifact under **Artifacts**.

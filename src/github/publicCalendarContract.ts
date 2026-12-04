@@ -1,4 +1,6 @@
 export const PUBLIC_CALENDAR_PATH = '/api/public-calendar'
+export const VIEWER_CALENDAR_PATH = '/oauth/github/calendar'
+export const VIEWER_CALENDAR_MAX_AGE_MS = 30 * 60_000
 export const GITHUB_LOGIN = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i
 export const PUBLIC_CALENDAR_DAY_MS = 86_400_000
 export const GITHUB_CALENDAR_LEVELS = [
@@ -24,6 +26,8 @@ export type PublicCalendar = {
   days: PublicCalendarDay[]
 }
 
+export type ViewerCalendar = Omit<PublicCalendar, 'stale'> & { expiresAt: number }
+
 export function dateKey(timestamp: number) {
   return new Date(timestamp).toISOString().slice(0, 10)
 }
@@ -33,6 +37,14 @@ export function dateOffset(date: string, days: number) {
 }
 
 export function publicCalendarEndpoint(value: string | undefined, development = false) {
+  return calendarEndpoint(value, PUBLIC_CALENDAR_PATH, development)
+}
+
+export function viewerCalendarEndpoint(value: string | undefined, development = false) {
+  return calendarEndpoint(value, VIEWER_CALENDAR_PATH, development)
+}
+
+function calendarEndpoint(value: string | undefined, path: string, development: boolean) {
   if (!value?.trim()) return undefined
 
   const url = new URL(value)
@@ -40,13 +52,13 @@ export function publicCalendarEndpoint(value: string | undefined, development = 
   if (
     (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
     (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && !local) ||
-    url.pathname !== PUBLIC_CALENDAR_PATH ||
+    url.pathname !== path ||
     url.username ||
     url.password ||
     url.search ||
     url.hash
   ) {
-    throw new Error('Configure a public calendar URL ending in ' + PUBLIC_CALENDAR_PATH + '.')
+    throw new Error('Configure a calendar URL ending in ' + path + '.')
   }
   return url.href
 }

@@ -8,20 +8,35 @@ const generatedAsset = /^assets\/[\w-]+-[\w-]{8}\.(?:css|js|png)$/
 const files = new Set()
 const configuredCalendar = process.env.VITE_GITPULSE_PUBLIC_CALENDAR_URL?.trim()
 const allowedCalendar = configuredCalendar ? new URL(configuredCalendar) : undefined
+const configuredViewer = process.env.VITE_GITPULSE_VIEWER_CALENDAR_URL?.trim()
+const allowedViewer = configuredViewer ? new URL(configuredViewer) : undefined
+const viewerClientId = process.env.VITE_GITPULSE_VIEWER_CLIENT_ID?.trim()
+function checkEndpoint(endpoint, path) {
+  if (
+    endpoint &&
+    (endpoint.protocol !== 'https:' ||
+      ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname) ||
+      endpoint.pathname !== path ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash)
+  ) {
+    throw new Error('Invalid Pages calendar URL for ' + path)
+  }
+}
+checkEndpoint(allowedCalendar, '/api/public-calendar')
+checkEndpoint(allowedViewer, '/oauth/github/calendar')
 if (
-  allowedCalendar &&
-  (allowedCalendar.protocol !== 'https:' ||
-    ['localhost', '127.0.0.1', '[::1]'].includes(allowedCalendar.hostname) ||
-    allowedCalendar.pathname !== '/api/public-calendar' ||
-    allowedCalendar.username ||
-    allowedCalendar.password ||
-    allowedCalendar.search ||
-    allowedCalendar.hash)
-)
-  throw new Error('Invalid public calendar URL for the Pages artifact')
+  (allowedViewer || viewerClientId) &&
+  (!allowedViewer || !allowedCalendar || !/^[A-Za-z\d]{20}$/.test(viewerClientId ?? ''))
+) {
+  throw new Error('Pages sign-in requires public and viewer calendar URLs and an OAuth client ID.')
+}
 const htmlReferences = /<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"/g
 const forbiddenContent = [
-  ['OAuth connection UI', /GitHubConnectionPanel|github-token-input|Log in with GitHub/],
+  ['Developer OAuth connection UI', /GitHubConnectionPanel|github-token-input/],
+  ...(!allowedViewer ? [['OAuth connection UI', /Log in with GitHub/]] : []),
   [
     'OAuth broker configuration',
     /https?:\/\/[^"'\s]*(?:workers\.dev|\/oauth\/github)|https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?=[:/])/i,
@@ -40,11 +55,15 @@ for (const entry of await readdir(output, { recursive: true, withFileTypes: true
   files.add(path)
   if (/\.(?:js|css|html)$/.test(path)) {
     const raw = await readFile(join(output, path), 'utf8')
-    const content = allowedCalendar
-      ? raw
-          .replaceAll('"' + allowedCalendar.href + '"', '""')
-          .replaceAll("'" + allowedCalendar.href + "'", "''")
-      : raw
+    const content = [allowedCalendar, allowedViewer]
+      .filter(Boolean)
+      .reduce(
+        (source, endpoint) =>
+          source
+            .replaceAll('"' + endpoint.href + '"', '""')
+            .replaceAll("'" + endpoint.href + "'", "''"),
+        raw,
+      )
     for (const [label, pattern] of forbiddenContent) {
       if (pattern.test(content)) throw new Error(label + ' found in ' + path)
     }
