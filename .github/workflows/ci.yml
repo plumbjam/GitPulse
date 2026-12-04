@@ -27,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITE_GITPULSE_PUBLIC_CALENDAR_URL: ${{ vars.PUBLIC_CALENDAR_URL }}
+      VITE_GITPULSE_VIEWER_CALENDAR_URL: ${{ vars.VIEWER_CALENDAR_URL }}
+      VITE_GITPULSE_VIEWER_CLIENT_ID: ${{ vars.VIEWER_CLIENT_ID }}
     steps:
       - name: Check approved release revision
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}

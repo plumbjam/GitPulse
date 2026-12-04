@@ -42,7 +42,7 @@ The signed-out version of GitPulse should show GitHub API daily counts for the c
 | [T-007 Reduce lookup traffic and clarify the estimate](tickets/T-007-reduce-github-lookup-traffic.md) | Current public preview                              | Ready            | GPT-6.2 Sol · High       |
 | [T-008 Prove calendar parity and visibility](tickets/T-008-verify-github-calendar-parity.md)          | Current calendar client                             | Ready            | GPT-6.2 Astra · High     |
 | [T-009 Serve and play verified public calendars](tickets/T-009-serve-verified-public-calendars.md)    | T-008 public parity decision                        | Ready for review | GPT-6.2 Sol · High       |
-| [T-010 Add the signed-in contribution calendar](tickets/T-010-add-signed-in-contribution-calendar.md) | T-008 visibility decision and T-009 public contract | Proposed         | GPT-6.2 Sol · High       |
+| [T-010 Add the signed-in contribution calendar](tickets/T-010-add-signed-in-contribution-calendar.md) | T-008 visibility decision and T-009 public contract | Owner verified   | GPT-6.2 Sol · High       |
 | [T-011 Verify and release calendar parity](tickets/T-011-release-contribution-calendar-parity.md)     | T-007 through T-010                                 | Proposed         | GPT-6.2 Sol · High       |
 
 T-007 can ship on its own. T-008 checks the supported API and credential against the accepted accuracy and privacy requirements before the production backend proceeds. Capture hosted and live verification separately.

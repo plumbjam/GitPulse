@@ -16,6 +16,8 @@ GitPulse turns GitHub activity into music and a live heartbeat. [Try the live de
 
 GitPulse opens with a playable demo and supports username lookups without signing in. When the public calendar service is configured, the grid and soundtrack use GitHub's daily contribution counts. Counts can differ slightly from the profile. A temporary outage can show the last verified calendar with its timestamp. The demo stays available when there is no eligible copy. Builds without the calendar service show a labelled estimate from recent public repository pushes. [Data sources and music mapping](docs/DATA_AND_MAPPING_SPEC.md) · [Calendar service setup](worker/README.md#public-calendar-setup)
 
+In a build with GitHub sign-in enabled, you can also play the calendar visible to your own GitHub account. Returning to the public view clears the signed-in calendar from the tab. [OAuth setup](docs/OAUTH_SETUP.md)
+
 A first username lookup uses at most two GitHub requests. Repeat lookups reuse fresh results for five minutes within the same page. The profile starts with each repository's listed primary language. Use **Load language details** to request more detail for a sample of recent repositories. If GitHub limits requests, GitPulse shows when to retry and keeps the current activity playable.
 
 ## Run locally

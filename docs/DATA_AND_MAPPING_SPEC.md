@@ -91,6 +91,12 @@ The Worker uses a dedicated GitHub App installation with zero repository grants.
 
 ### Optional viewer GraphQL contribution calendar
 
+The signed-in view queries GitHub's `viewer` using the consenting account and the same UTC date window as the public calendar. The Worker returns only the login, dates, daily counts and levels, observation time, and expiry. Each slice must contain a complete date series whose counts sum to GitHub's total. The browser uses the counts to generate the timeline, audio, and heartbeat. This view covers the consenting account's own calendar. Public lookups for other accounts remain available.
+
+Signed-in results stay in tab memory and bypass the shared public cache. Returning to the public view, changing accounts, expiring the session, or leaving the page discards the signed-in calendar and stops its playback. A failed or refused sign-in leaves the public or demo view available.
+
+The separate local developer token tools use a direct GraphQL request.
+
 ```text
 POST https://api.github.com/graphql
 ```

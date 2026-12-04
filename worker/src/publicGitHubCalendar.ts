@@ -6,14 +6,14 @@ import {
   GITHUB_CALENDAR_LEVELS,
   GITHUB_LOGIN,
   PUBLIC_CALENDAR_DAY_MS,
+  VIEWER_CALENDAR_MAX_AGE_MS,
   type PublicCalendar,
   type PublicCalendarDay,
+  type ViewerCalendar,
 } from '../../src/github/publicCalendarContract'
 
 const API = 'https://api.github.com'
-const CALENDAR_QUERY = `
-query PublicCalendar($login: String!, $from: DateTime!, $to: DateTime!) {
-  user(login: $login) {
+const CALENDAR_FIELDS = `
     login
     contributionsCollection(from: $from, to: $to) {
       restrictedContributionsCount
@@ -22,7 +22,12 @@ query PublicCalendar($login: String!, $from: DateTime!, $to: DateTime!) {
         weeks { contributionDays { date contributionCount contributionLevel } }
       }
     }
-  }
+`
+const CALENDAR_QUERY = `query PublicCalendar($login: String!, $from: DateTime!, $to: DateTime!) {
+  user(login: $login) { ${CALENDAR_FIELDS} }
+}`
+const VIEWER_QUERY = `query ViewerCalendar($from: DateTime!, $to: DateTime!) {
+  viewer { ${CALENDAR_FIELDS} }
 }`
 
 export type CalendarEnv = {
@@ -36,26 +41,25 @@ export type CalendarSnapshot = {
   restricted: boolean
 }
 
-type QueryResponse = {
-  errors?: { type?: string; message?: string }[]
-  data?: {
-    user?: {
-      login: string
-      contributionsCollection: {
-        restrictedContributionsCount: number
-        contributionCalendar: {
-          totalContributions: number
-          weeks: {
-            contributionDays: {
-              date: string
-              contributionCount: number
-              contributionLevel: PublicCalendarDay['level']
-            }[]
-          }[]
-        }
-      }
-    } | null
+type CalendarUser = {
+  login: string
+  contributionsCollection: {
+    restrictedContributionsCount: number
+    contributionCalendar: {
+      totalContributions: number
+      weeks: {
+        contributionDays: {
+          date: string
+          contributionCount: number
+          contributionLevel: PublicCalendarDay['level']
+        }[]
+      }[]
+    }
   }
+}
+type QueryResponse = {
+  errors?: { type?: string }[]
+  data?: { user?: CalendarUser | null; viewer?: CalendarUser | null }
 }
 
 export class CalendarUpstreamError extends Error {
@@ -72,6 +76,30 @@ export function publicWindow(now: number) {
   const coreStart = dateOffset(to, -364)
   const from = dateOffset(coreStart, -new Date(coreStart).getUTCDay())
   return { from, to, coreStart }
+}
+
+export async function readViewerCalendar(
+  token: string,
+  expiresIn?: number,
+): Promise<ViewerCalendar> {
+  const now = Date.now()
+  const { from, to, coreStart } = publicWindow(now)
+  async function query(start: string, end: string) {
+    const response = await requestCalendar(token, start, end)
+    if (response.status === 401) throw new CalendarUpstreamError(403)
+    return readCalendarSlice(response, start, end, 'viewer')
+  }
+  const core = await query(coreStart, to)
+  const leading = from < coreStart ? await query(from, dateOffset(coreStart, -1)) : undefined
+  if (leading && leading.login !== core.login) throw new CalendarUpstreamError(503)
+  return {
+    login: core.login,
+    from,
+    to,
+    observedAt: new Date().toISOString(),
+    days: [...(leading?.days ?? []), ...core.days],
+    expiresAt: now + Math.min(VIEWER_CALENDAR_MAX_AGE_MS, (expiresIn ?? Infinity) * 1000),
+  }
 }
 
 export class PublicGitHubCalendar {
@@ -103,56 +131,9 @@ export class PublicGitHubCalendar {
 
   private async query(login: string, from: string, to: string) {
     const token = await this.getToken()
-    const response = await github('/graphql', token, {
-      query: CALENDAR_QUERY,
-      variables: { login, from: from + 'T00:00:00Z', to: to + 'T23:59:59Z' },
-    })
+    const response = await requestCalendar(token, from, to, login)
     if (response.status === 401) this.token = undefined
-    await checkResponse(response)
-    const payload = (await response.json()) as QueryResponse
-    if (payload.errors?.length) {
-      if (payload.errors.some(({ type }) => type === 'RATE_LIMITED')) {
-        throw new CalendarUpstreamError(429, retryTime(response.headers))
-      }
-      if (payload.errors.some(({ type }) => type === 'FORBIDDEN' || type === 'UNAUTHORIZED')) {
-        throw new CalendarUpstreamError(403)
-      }
-      if (payload.errors.some(({ type }) => type === 'NOT_FOUND'))
-        throw new CalendarUpstreamError(404)
-      throw new CalendarUpstreamError(503)
-    }
-    const user = payload.data?.user
-    if (user === null) throw new CalendarUpstreamError(404)
-    if (!user || !GITHUB_LOGIN.test(user.login)) throw new CalendarUpstreamError(503)
-
-    const source = user.contributionsCollection
-    const calendar = source.contributionCalendar
-    const days = calendar.weeks
-      .flatMap((week) =>
-        week.contributionDays.map(({ date, contributionCount, contributionLevel }) => ({
-          date,
-          count: contributionCount,
-          level: contributionLevel,
-        })),
-      )
-      .sort((a, b) => a.date.localeCompare(b.date))
-    const size = (Date.parse(to) - Date.parse(from)) / PUBLIC_CALENDAR_DAY_MS + 1
-    if (
-      !Number.isSafeInteger(source.restrictedContributionsCount) ||
-      source.restrictedContributionsCount < 0 ||
-      days.length !== size ||
-      days.some(
-        (day, index) =>
-          day.date !== dateOffset(from, index) ||
-          !Number.isSafeInteger(day.count) ||
-          day.count < 0 ||
-          !GITHUB_CALENDAR_LEVELS.includes(day.level),
-      ) ||
-      days.reduce((sum, day) => sum + day.count, 0) !== calendar.totalContributions
-    )
-      throw new CalendarUpstreamError(503)
-
-    return { login: user.login, days, restricted: source.restrictedContributionsCount > 0 }
+    return readCalendarSlice(response, from, to, 'user')
   }
 
   private async getToken() {
@@ -217,6 +198,66 @@ export class PublicGitHubCalendar {
     }
     return { value: token.token, expiresAt }
   }
+}
+
+function requestCalendar(token: string, from: string, to: string, login?: string) {
+  return github('/graphql', token, {
+    query: login ? CALENDAR_QUERY : VIEWER_QUERY,
+    variables: { ...(login ? { login } : {}), from: from + 'T00:00:00Z', to: to + 'T23:59:59Z' },
+  })
+}
+
+async function readCalendarSlice(
+  response: Response,
+  from: string,
+  to: string,
+  field: 'user' | 'viewer',
+) {
+  await checkResponse(response)
+  const payload = (await response.json()) as QueryResponse
+  if (payload.errors?.length) {
+    if (payload.errors.some(({ type }) => type === 'RATE_LIMITED')) {
+      throw new CalendarUpstreamError(429, retryTime(response.headers))
+    }
+    if (payload.errors.some(({ type }) => type === 'FORBIDDEN' || type === 'UNAUTHORIZED')) {
+      throw new CalendarUpstreamError(403)
+    }
+    if (payload.errors.some(({ type }) => type === 'NOT_FOUND'))
+      throw new CalendarUpstreamError(404)
+    throw new CalendarUpstreamError(503)
+  }
+  const user = payload.data?.[field]
+  if (user === null) throw new CalendarUpstreamError(404)
+  if (!user || !GITHUB_LOGIN.test(user.login)) throw new CalendarUpstreamError(503)
+
+  const source = user.contributionsCollection
+  const calendar = source.contributionCalendar
+  const days = calendar.weeks
+    .flatMap((week) =>
+      week.contributionDays.map(({ date, contributionCount, contributionLevel }) => ({
+        date,
+        count: contributionCount,
+        level: contributionLevel,
+      })),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const size = (Date.parse(to) - Date.parse(from)) / PUBLIC_CALENDAR_DAY_MS + 1
+  if (
+    !Number.isSafeInteger(source.restrictedContributionsCount) ||
+    source.restrictedContributionsCount < 0 ||
+    days.length !== size ||
+    days.some(
+      (day, index) =>
+        day.date !== dateOffset(from, index) ||
+        !Number.isSafeInteger(day.count) ||
+        day.count < 0 ||
+        !GITHUB_CALENDAR_LEVELS.includes(day.level),
+    ) ||
+    days.reduce((sum, day) => sum + day.count, 0) !== calendar.totalContributions
+  )
+    throw new CalendarUpstreamError(503)
+
+  return { login: user.login, days, restricted: source.restrictedContributionsCount > 0 }
 }
 
 function github(path: string, token: string, data?: object) {

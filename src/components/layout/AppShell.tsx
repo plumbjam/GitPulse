@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { gitPulseAudioEngine } from '@/audio/audioEngine'
 import {
   exchangeGitHubOAuthCode,
@@ -17,6 +17,9 @@ import { HeroPanel } from '@/components/layout/HeroPanel'
 import { ContributionMediaBar } from '@/components/visualiser/ContributionMediaBar'
 import { ContributionSignalGrid } from '@/components/visualiser/ContributionSignalGrid'
 import { VisualiserStage } from '@/components/visualiser/VisualiserStage'
+import { createEmptyGitPulseDataset } from '@/github/githubMerge'
+import { toContributionCalendar } from '@/github/publicCalendarClient'
+import type { ViewerCalendar } from '@/github/publicCalendarContract'
 import { useGitPulseStore } from '@/store/useGitPulseStore'
 
 const GitHubConnectionPanel =
@@ -27,9 +30,25 @@ const GitHubConnectionPanel =
           .GitHubConnectionPanel,
       }))
 
+const ViewerCalendarPanel = import.meta.env.VITE_GITPULSE_VIEWER_CALENDAR_URL
+  ? lazy(async () => ({
+      default: (await import('@/components/controls/ViewerCalendarPanel')).ViewerCalendarPanel,
+    }))
+  : null
+
 export function AppShell() {
   const previewMode = useGitPulseStore((state) => state.previewMode)
-  const dataset = useGitPulseStore((state) => state.dataset)
+  const publicDataset = useGitPulseStore((state) => state.dataset)
+  const [viewerCalendar, setViewerCalendar] = useState<ViewerCalendar>()
+  const viewerDataset = useMemo(
+    () =>
+      viewerCalendar && {
+        ...createEmptyGitPulseDataset('live'),
+        contributionCalendar: toContributionCalendar(viewerCalendar),
+      },
+    [viewerCalendar],
+  )
+  const dataset = viewerDataset ?? publicDataset
   const mood = useGitPulseStore((state) => state.mood)
   const tempo = useGitPulseStore((state) => state.tempo)
   const soundMapping = useGitPulseStore((state) => state.soundMappings[state.mood])
@@ -44,9 +63,18 @@ export function AppShell() {
   const setOAuthStatus = useGitPulseStore((state) => state.setOAuthStatus)
   const setOAuthToken = useGitPulseStore((state) => state.setOAuthToken)
   const cuePlayheadStep = useGitPulseStore((state) => state.cuePlayheadStep)
+  const resetViewerPlayhead = useGitPulseStore((state) => state.setSelectedStartAndPlayhead)
   const contributionCalendar = dataset.contributionCalendar
   const audioPattern = useAudioPattern(dataset, mood, tempo, soundMapping)
   const hasProcessedOAuthCallback = useRef(false)
+  const handleViewerCalendar = useCallback(
+    (calendar?: ViewerCalendar) => {
+      gitPulseAudioEngine.stop()
+      resetViewerPlayhead(0)
+      setViewerCalendar(calendar)
+    },
+    [resetViewerPlayhead],
+  )
 
   const handleSelectContributionDate = useCallback(
     (date: string) => {
@@ -136,7 +164,7 @@ export function AppShell() {
         pattern={audioPattern}
         sourceMode={dataset.mode === 'demo' ? 'demo' : contributionCalendar?.dataSource}
         datasetKey={
-          dataset.mode +
+          (viewerCalendar ? 'viewer:' + viewerCalendar.login : dataset.mode) +
           dataset.identities
             .filter(({ status }) => status === 'success')
             .map(({ id }) => id)
@@ -145,7 +173,12 @@ export function AppShell() {
         intro={<HeroPanel />}
         visualiser={<VisualiserStage />}
       >
-        <AccountInputPanel />
+        {viewerCalendar ? null : <AccountInputPanel />}
+        {previewMode && ViewerCalendarPanel ? (
+          <Suspense fallback={null}>
+            <ViewerCalendarPanel calendar={viewerCalendar} onCalendar={handleViewerCalendar} />
+          </Suspense>
+        ) : null}
         {!previewMode && GitHubConnectionPanel ? (
           <Suspense fallback={null}>
             <GitHubConnectionPanel />
@@ -157,9 +190,10 @@ export function AppShell() {
           calendar={contributionCalendar}
           onSelectDate={handleSelectContributionDate}
           selectedDate={currentPlayheadDate}
+          viewerLogin={viewerCalendar?.login}
         />
       </ContributionMediaBar>
-      <InsightPanel />
+      {viewerCalendar ? null : <InsightPanel />}
     </main>
   )
 }
