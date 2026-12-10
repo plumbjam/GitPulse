@@ -1,7 +1,7 @@
 {
   "name": "gitpulse",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -62,6 +62,6 @@
       "eslint --fix",
       "prettier --write"
     ],
-    "*.{json,md,css,yml,yaml}": "prettier --write"
+    "*.{json,md,css,html,yml,yaml}": "prettier --write"
   }
 }

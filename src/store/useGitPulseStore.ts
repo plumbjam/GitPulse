@@ -22,6 +22,7 @@ import {
 } from '@/github/githubClient'
 import { normaliseGitHubContributionCalendarResult } from '@/github/githubContributionNormaliser'
 import { createGitHubClientErrorMessage, toGitHubClientError } from '@/github/githubErrors'
+import { loadPublicCalendarIdentity } from '@/github/publicCalendarClient'
 import { fetchGitHubContributionCalendarQuery } from '@/github/githubGraphqlClient'
 import { createEmptyGitPulseDataset, mergeIdentityDatasets } from '@/github/githubMerge'
 import {
@@ -311,10 +312,15 @@ export const useGitPulseStore = create<GitPulseState>((set, get) => ({
     let resolvedDataset: GitPulseIdentityDataset
     let contributionFetchError: string | undefined
     try {
-      const result = await fetchGitHubIdentityDataset(trimmedUsername)
-      resolvedDataset = normaliseGitHubFetchResult(result, loadingDataset.identity.role ?? 'other')
+      const role = loadingDataset.identity.role ?? 'other'
+      const publicEndpoint = currentState.previewMode
+        ? import.meta.env.VITE_GITPULSE_PUBLIC_CALENDAR_URL
+        : undefined
+      resolvedDataset = publicEndpoint
+        ? await loadPublicCalendarIdentity(trimmedUsername, role, publicEndpoint)
+        : normaliseGitHubFetchResult(await fetchGitHubIdentityDataset(trimmedUsername), role)
 
-      const graphqlToken = getGraphqlAccessToken(get())
+      const graphqlToken = publicEndpoint ? undefined : getGraphqlAccessToken(get())
       const authVersion = get().contributionAuthVersion
 
       if (resolvedDataset.identity.status === 'success' && graphqlToken) {

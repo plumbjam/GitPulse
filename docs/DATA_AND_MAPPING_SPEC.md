@@ -4,7 +4,9 @@
 
 The public preview opens with a labelled synthetic calendar for two demo profiles. A pending or failed lookup keeps the current calendar and its playhead available. The first successful lookup replaces the demo identities and cues the new timeline without starting playback. Further successful public lookups merge into the live dataset.
 
-**Estimated repository activity** uses recent public repository timestamps. The displayed activity points are weighted values used for the musical mapping. The optional local OAuth workflow can fetch contribution calendars when enabled.
+**GitHub contribution calendar** is the source when the public Worker is configured. GitPulse uses each daily count for the grid, timeline, heartbeat and music. A single account uses GitHub's intensity levels for tile colour. Playback and combined calendars derive intensity from the counts. GitHub's rendered profile can differ slightly from the API in counts and intensity. [T-008 comparison](project/tickets/T-008-verify-github-calendar-parity.md)
+
+**Estimated repository activity** uses recent public repository timestamps in builds without the public calendar URL. The displayed activity points are weighted values used for the musical mapping. The optional local OAuth workflow uses a separate credential path.
 
 ## 1. Purpose
 
@@ -31,8 +33,8 @@ multi-account merge
   ->
 GitPulseDataset
 
-Optional GitHub GraphQL contribution calendar
-  via OAuth session token or manual development token
+GitHub GraphQL contribution calendar
+  via the public Worker, optional OAuth session or manual development token
   ->
 calendar normalization
   ->
@@ -54,6 +56,7 @@ src/github/githubMerge.ts
 src/github/githubGraphqlClient.ts
 src/github/githubContributionNormaliser.ts
 src/github/githubContributionMerge.ts
+src/github/publicCalendarClient.ts
 src/audio/contributionSequencer.ts
 src/audio/musicMapping.ts
 src/audio/useAudioPattern.ts
@@ -80,7 +83,19 @@ Constraints:
 - the profile uses listed primary languages until a visitor requests detailed language data. This fetches up to six of the most recently pushed repositories across the added accounts, one at a time, with a gap of at least 350 ms between requests. Successful details are reused for five minutes;
 - rate limits pause new REST requests until GitHub's retry time, or for at least one minute if GitHub provides no usable time. A partial language result can retain successfully fetched details.
 
-### Optional GraphQL contribution calendar
+### Verified public contribution calendar
+
+`GET /api/public-calendar?username=<login>` returns the canonical username, a UTC window, verification time, stale status, and an ordered series of dates, counts and GitHub intensity levels. The latest 365 UTC days are padded back to Sunday to align with the public profile grid. GitHub answers one core query and, when needed, a separate query for the leading days. The Worker validates each result before joining the two parts. REST repository details remain optional and cannot replace a verified series.
+
+The Worker uses a dedicated GitHub App installation with zero repository grants. GitHub can include anonymous private counts when the account owner has opted to display them on their public profile. Snapshots containing these counts expire after 15 minutes. Other public snapshots are fresh for 15 minutes and eligible as a timestamped fallback for up to 24 hours on transient failures. A definitive missing or inaccessible profile invalidates the matching snapshot. With no eligible copy, GitPulse reports the lookup failure and leaves the current calendar or demo playable. [Worker setup and cache limits](../worker/README.md#public-calendar-setup)
+
+### Optional viewer GraphQL contribution calendar
+
+The signed-in view queries GitHub's `viewer` using the consenting account and the same UTC date window as the public calendar. The Worker returns only the login, dates, daily counts and levels, observation time, and expiry. Each slice must contain a complete date series whose counts sum to GitHub's total. The browser uses the counts to generate the timeline, audio, and heartbeat. This view covers the consenting account's own calendar. Public lookups for other accounts remain available.
+
+Signed-in results stay in tab memory and bypass the shared public cache. Returning to the public view, changing accounts, expiring the session, or leaving the page discards the signed-in calendar and stops its playback. A failed or refused sign-in leaves the public or demo view available.
+
+The separate local developer token tools use a direct GraphQL request.
 
 ```text
 POST https://api.github.com/graphql

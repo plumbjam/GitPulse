@@ -6,6 +6,7 @@ export type GitHubClientErrorCode =
   | 'network_error'
   | 'http_error'
   | 'graphql_error'
+  | 'calendar_unavailable'
 
 type GitHubClientErrorOptions = {
   code: GitHubClientErrorCode
@@ -57,6 +58,8 @@ export function createGitHubClientErrorMessage(error: {
         : 'GitHub rate limit reached. Try again later.'
     case 'network_error':
       return 'Network error while contacting GitHub.'
+    case 'calendar_unavailable':
+      return 'The public GitHub calendar is unavailable. Try again or play the demo.'
     case 'graphql_error':
       return 'GitHub contribution calendar query failed.'
     case 'http_error':

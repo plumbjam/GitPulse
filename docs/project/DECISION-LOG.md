@@ -1,5 +1,41 @@
 # GitPulse decision log
 
+## 2026-12-03 - Isolate the signed-in calendar from the public cache
+
+- **Status:** Implemented locally. Controlled live comparison pending.
+- **Decision:** Exchange a PKCE authorization code in the Worker with an OAuth App that requests `read:user`. Query the consenting account's own GitHub calendar through `viewer`. Return the calendar with a short expiry and keep it in browser memory.
+- **Rationale:** The public lookup keeps its separate installation credential and shared cache. The signed-in Worker response can omit both the GitHub access token and repository details. [GitHub OAuth authorization](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) · [GitHub contribution collection](https://docs.github.com/en/graphql/reference/users#contributionscollection)
+- **Consequences:** The public view remains available. Enabling the signed-in Pages build requires a configured public endpoint and explicit viewer settings. The live same-viewer comparison remains a release gate.
+- **References:** [T-010](tickets/T-010-add-signed-in-contribution-calendar.md).
+- **Follow-up on 4 December 2026:** The owner verified the local signed-in comparison and return to public view. The hosted comparison remains part of T-011.
+
+## 2026-12-03 - Accept small differences in public calendar counts
+
+- **Status:** Accepted by the owner for public accuracy. The controlled public visibility check passed.
+- **Context:** The dedicated GitHub App returned daily counts and levels, with observed total differences up to 2.77% against signed-out profiles. In a stable 2025 sample, day counts differed by at most two.
+- **Decision:** Use the GitHub API series as returned. For the reference profiles, use about 5% total difference as the working review tolerance, confirm the agreed dates and spot-check individual days. The quiet reference remains at zero. Label the source and explain that profile counts can differ slightly.
+- **Result:** After the controlled account disabled private contribution sharing, both the signed-out profile and fresh installation-token responses returned one contribution, and both API windows returned zero restricted counts.
+- **Consequences:** T-009 can proceed with the tested public credential. It must verify the cache behavior when visibility changes. The signed-in authorization test remains separate.
+- **References:** [T-008](tickets/T-008-verify-github-calendar-parity.md#revised-public-accuracy-decision) · [Earlier exact-parity gate](#2026-12-03---hold-the-calendar-backend-for-authenticated-parity-evidence).
+
+## 2026-12-03 - Hold the calendar backend for authenticated parity evidence
+
+- **Status:** Pending verification.
+- **Context:** Signed-out Chromium established profile baselines and showed that GitHub's rolling grid and GitPulse's default query have different visible start dates. The existing client does not read GitHub's relative contribution levels.
+- **Decision:** Keep the public backend and signed-in implementation gated until a dedicated public credential and a consenting viewer are compared against the corresponding GitHub views. Treat a zero-filled or partial response as insufficient evidence.
+- **Result:** A zero-repository installation token returned complete date ranges at one point each. For a fixed calendar year its counts differed from the signed-out profile, so it failed the exact public parity check.
+- **Consequences:** T-009 remains gated. Verify a supported alternative and test the consenting viewer's permissions separately. The live preview retains the T-007 estimate.
+- **References:** [T-008 findings and controlled comparisons](tickets/T-008-verify-github-calendar-parity.md#findings-on-2026-12-03).
+
+## 2026-12-02 - Match the corresponding GitHub calendar
+
+- **Status:** Accepted by the owner.
+- **Context:** The initial preview estimates activity from repository timestamps. Comparing `cheshire137` against GitHub exposed sparse coverage and a label that presents weighted values as push counts. A lookup can make up to 26 requests.
+- **Decision:** Keep public username playback available without sign-in and use a small backend to match the signed-out GitHub calendar. Offer optional GitHub sign-in to match the counts available to that viewer. During upstream failures, use the eligible last verified public calendar with its observation timestamp. Keep the demo available when no verified copy can be served.
+- **Rationale:** Matching GitHub's viewer context and date range makes the calendar a reliable musical source. Viewer-specific data stays separate from the cache shared by signed-out visitors.
+- **Consequences:** Ship the lookup traffic and label fixes independently. Verify credential suitability, visibility and calendar parity before building the production service. Record the cache and authorization boundaries in T-008 before enabling either calendar mode.
+- **References:** [Work package](PROJECT-PLAN.md#contribution-calendar-parity), [GitHub profile visibility](https://docs.github.com/en/account-and-profile/reference/profile-contributions-reference#who-can-see-your-contributions-and-achievements) and [existing OAuth issue](https://github.com/plumbjam/GitPulse/issues/2).
+
 ## 2026-12-02 - Validate and publish the Pages preview in one workflow
 
 - **Status:** Accepted.

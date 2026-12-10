@@ -1,14 +1,22 @@
-type Env = {
+import { PUBLIC_CALENDAR_PATH, VIEWER_CALENDAR_PATH } from '../../src/github/publicCalendarContract'
+import { publicCalendarRoute, type PublicCalendarBindings } from './publicCalendarCache'
+import { CalendarUpstreamError, readViewerCalendar } from './publicGitHubCalendar'
+
+export { PublicCalendarCache } from './publicCalendarCache'
+
+type Env = PublicCalendarBindings & {
   GITHUB_CLIENT_ID: string
   GITHUB_CLIENT_SECRET: string
   ALLOWED_ORIGIN?: string
   ALLOWED_REDIRECT_URIS?: string
+  GITHUB_VIEWER_CALENDAR_ENABLED?: string
 }
 
 type GitHubTokenResponse = {
   access_token?: string
   token_type?: string
   scope?: string
+  expires_in?: number
   error?: string
   error_description?: string
 }
@@ -18,19 +26,26 @@ const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token'
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url)
+    if (url.pathname === PUBLIC_CALENDAR_PATH) return publicCalendarRoute(request, env)
     const origin = request.headers.get('Origin')
+    const viewerRequest = url.pathname === VIEWER_CALENDAR_PATH
+    const viewerEnabled = env.GITHUB_VIEWER_CALENDAR_ENABLED === 'true'
+    if (viewerRequest ? !viewerEnabled : url.pathname !== EXCHANGE_PATH || viewerEnabled) {
+      return jsonResponse({ error: 'Not found.' }, 404, env, origin)
+    }
+    if (
+      viewerRequest &&
+      (!origin || origin !== env.ALLOWED_ORIGIN || !env.ALLOWED_REDIRECT_URIS?.trim())
+    ) {
+      return jsonResponse({ error: 'This origin is not allowed.' }, 403, env, origin)
+    }
 
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
         headers: buildCorsHeaders(env, origin),
       })
-    }
-
-    const url = new URL(request.url)
-
-    if (url.pathname !== EXCHANGE_PATH) {
-      return jsonResponse({ error: 'Not found.' }, 404, env, origin)
     }
 
     if (request.method !== 'POST') {
@@ -54,10 +69,23 @@ export default {
     if (!isRedirectUriAllowed(env, body.redirectUri)) {
       return jsonResponse({ error: 'This redirect URI is not allowed.' }, 400, env, origin)
     }
+    if (
+      viewerRequest &&
+      (!/^[A-Za-z0-9._~-]{43,128}$/.test(body.codeVerifier) ||
+        !URL.canParse(body.redirectUri) ||
+        new URL(body.redirectUri).origin !== origin)
+    ) {
+      return jsonResponse({ error: 'Invalid GitHub authorization request.' }, 400, env, origin)
+    }
 
     let tokenResponse: GitHubTokenResponse
     try {
-      tokenResponse = await exchangeCodeWithGitHub(env, body.code, body.redirectUri)
+      tokenResponse = await exchangeCodeWithGitHub(
+        env,
+        body.code,
+        body.redirectUri,
+        viewerRequest ? body.codeVerifier : undefined,
+      )
     } catch {
       return jsonResponse(
         { error: 'GitHub OAuth is temporarily unavailable. Please try again.' },
@@ -71,13 +99,44 @@ export default {
       return jsonResponse(
         {
           error:
-            tokenResponse.error_description ||
+            (!viewerRequest && tokenResponse.error_description) ||
             'GitHub did not return a usable access token. Please try again.',
         },
         400,
         env,
         origin,
       )
+    }
+
+    if (viewerRequest) {
+      const scopes = tokenResponse.scope?.split(/[\s,]+/).filter(Boolean)
+      if (
+        scopes?.length !== 1 ||
+        scopes[0] !== 'read:user' ||
+        tokenResponse.token_type?.toLowerCase() !== 'bearer'
+      ) {
+        return jsonResponse(
+          { error: 'GitHub did not grant the required profile permission.' },
+          403,
+          env,
+          origin,
+        )
+      }
+      try {
+        const calendar = await readViewerCalendar(
+          tokenResponse.access_token,
+          tokenResponse.expires_in,
+        )
+        return jsonResponse(calendar, 200, env, origin)
+      } catch (error) {
+        const status = error instanceof CalendarUpstreamError ? error.status : 503
+        return jsonResponse(
+          { error: 'The signed-in GitHub calendar is unavailable.' },
+          status,
+          env,
+          origin,
+        )
+      }
     }
 
     return jsonResponse(
@@ -95,21 +154,32 @@ export default {
 
 async function readExchangeRequestBody(request: Request) {
   try {
-    const body = (await request.json()) as Partial<{ code: string; redirectUri: string }>
+    const body = (await request.json()) as Partial<{
+      code: string
+      redirectUri: string
+      codeVerifier: string
+    }>
 
     return {
       code: body.code?.trim() ?? '',
       redirectUri: body.redirectUri?.trim() ?? '',
+      codeVerifier: body.codeVerifier ?? '',
     }
   } catch {
     return {
       code: '',
       redirectUri: '',
+      codeVerifier: '',
     }
   }
 }
 
-async function exchangeCodeWithGitHub(env: Env, code: string, redirectUri: string) {
+async function exchangeCodeWithGitHub(
+  env: Env,
+  code: string,
+  redirectUri: string,
+  codeVerifier?: string,
+) {
   const response = await fetch(GITHUB_TOKEN_URL, {
     method: 'POST',
     headers: {
@@ -121,7 +191,10 @@ async function exchangeCodeWithGitHub(env: Env, code: string, redirectUri: strin
       client_secret: env.GITHUB_CLIENT_SECRET,
       code,
       redirect_uri: redirectUri,
+      ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
     }),
+    redirect: 'manual',
+    signal: AbortSignal.timeout(7000),
   })
 
   if (!response.ok) {
@@ -178,6 +251,7 @@ function buildCorsHeaders(env: Env, origin: string | null) {
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Origin': allowOrigin,
     Vary: 'Origin',
+    'Cache-Control': 'no-store',
   }
 }
 

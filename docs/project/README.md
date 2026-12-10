@@ -10,6 +10,8 @@
 | Enhance | Put the playable demo first and verify Futuristic playback through real output.                            |
 | Publish | Stage a validated Pages artifact, publish the approved candidate and verify the live site.                 |
 
+The next work package is [Contribution calendar parity](PROJECT-PLAN.md#contribution-calendar-parity). Start with [T-007](tickets/T-007-reduce-github-lookup-traffic.md) for the independent preview fix. [T-008](tickets/T-008-verify-github-calendar-parity.md) verifies what GitHub can serve before the backend and private view are implemented.
+
 ## Working references
 
 - [Agent guidance](../AGENTIC-PROMPTS.md) and [DevOps guide](../DEVOPS.md) for execution, checks and release handoff.
