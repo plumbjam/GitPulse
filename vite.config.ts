@@ -46,6 +46,12 @@ export default defineConfig(({ mode }) => {
       globals: true,
       environment: 'jsdom',
       setupFiles: './src/test/setup.ts',
+      // Suites opt into calendar endpoints with vi.stubEnv and a mocked response.
+      env: {
+        VITE_GITPULSE_PUBLIC_CALENDAR_URL: '',
+        VITE_GITPULSE_VIEWER_CALENDAR_URL: '',
+        VITE_GITPULSE_VIEWER_CLIENT_ID: '',
+      },
     },
   }
 })
