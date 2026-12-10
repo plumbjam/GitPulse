@@ -1,46 +1,36 @@
-# GitPulse
+﻿# GitPulse
 
 > Your GitHub activity has a sound.
 
-GitPulse turns GitHub activity into music and a live heartbeat. [Try the live demo](https://plumbjam.github.io/GitPulse/) or enter a public GitHub username to hear an estimate of its activity.
+Turn a GitHub contribution calendar into a synth track and a live heartbeat.
 
-[![GitPulse playing the Futuristic demo with a live heartbeat and a public username field](docs/images/gitpulse-desktop.jpg)](https://plumbjam.github.io/GitPulse/)
+**[Play GitPulse](https://plumbjam.github.io/GitPulse/)** · [Watch the 10-second demo with sound](docs/images/gitpulse-demo.mp4) · [Mobile screenshot](docs/images/gitpulse-mobile.jpg)
 
-[View the mobile screenshot](docs/images/gitpulse-mobile.jpg)
+[![GitPulse playing its synthetic demo on desktop, with the heartbeat monitor, contribution grid and playback controls visible](docs/images/gitpulse-desktop.jpg)](https://plumbjam.github.io/GitPulse/)
 
-## How it works
+## Play a calendar
 
-- Select **Play demo** to hear the Futuristic synth arrangement and see the heartbeat respond to notes. Quiet days become rests, while busier days bring in more of the drums, bass and harmony.
-- Enter a public GitHub username to replace the demo with estimated activity from recent public repository pushes. Add more accounts to hear their combined activity, or select **Return to demo** to switch back.
-- Use the contribution grid or audio timeline to cue a day. With a keyboard, move between days with the arrow keys and press Enter to cue playback.
+1. Select **Play demo** to hear the Futuristic synth arrangement. Quiet days leave space, while busier days add bass, drums and harmony.
+2. Enter a public GitHub username to play that account’s daily contribution counts. Add accounts to hear them together, or select **Return to demo**.
+3. Select a date in the grid or timeline to cue it. Use the arrow keys and Enter to cue from the keyboard.
 
-GitPulse opens with a playable demo and supports username lookups without signing in. When the public calendar service is configured, the grid and soundtrack use GitHub's daily contribution counts. Counts can differ slightly from the profile. A temporary outage can show the last verified calendar with its timestamp. The demo stays available when there is no eligible copy. Builds without the calendar service show a labelled estimate from recent public repository pushes. [Data sources and music mapping](docs/DATA_AND_MAPPING_SPEC.md) · [Calendar service setup](worker/README.md#public-calendar-setup)
+GitPulse uses GitHub’s daily calendar counts, which can differ slightly from the profile display. During an outage, GitPulse shows an eligible last-verified calendar with its timestamp or keeps the demo playable. [Data and playback](docs/DATA_AND_MAPPING_SPEC.md)
 
-In a build with GitHub sign-in enabled, you can also play the calendar visible to your own GitHub account. Returning to the public view clears the signed-in calendar from the tab. [OAuth setup](docs/OAUTH_SETUP.md)
-
-A first username lookup uses at most two GitHub requests. Repeat lookups reuse fresh results for five minutes within the same page. The profile starts with each repository's listed primary language. Use **Load language details** to request more detail for a sample of recent repositories. If GitHub limits requests, GitPulse shows when to retry and keeps the current activity playable.
+**Log in with GitHub** plays the calendar visible to your own account. **Show public view** clears the signed-in calendar from the tab. The video and screenshots use the synthetic demo. [OAuth and privacy](docs/OAUTH_SETUP.md)
 
 ## Run locally
 
-Use Node.js 22. From the repository root:
+Use Node.js 22.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173/GitPulse/](http://localhost:5173/GitPulse/) or follow the URL printed by Vite. On Windows, `npm.cmd` works in PowerShell if script execution blocks `npm`. [Local CI checks](docs/DEVOPS.md#local-ci-sequence)
+Open [localhost:5173/GitPulse](http://localhost:5173/GitPulse/). On Windows, use `npm.cmd` if PowerShell blocks `npm`. Local builds without a Worker show a labelled push-date estimate for public lookups. [Configure the Worker](worker/README.md#public-calendar-setup)
 
 ## Contribute
 
-Open an [issue](https://github.com/plumbjam/GitPulse/issues) for a bug or idea, or branch from `development` as `dev/<short-description>` and open a pull request into `development`. Maintainers promote tested changes from `development` to `main`, then publish an approved commit to GitHub Pages. [Contribution guide](CONTRIBUTING.md) · [Release workflow](docs/DEVOPS.md) · [Security reporting](SECURITY.md)
+Open a [bug report or idea](https://github.com/plumbjam/GitPulse/issues), or submit a PR from `dev/<short-description>` into `development`. [Contribution guide](CONTRIBUTING.md) · [Security reporting](SECURITY.md) · [Release record](docs/project/tickets/T-011-release-contribution-calendar-parity.md#pages-publication-on-10-december-2026)
 
-## Project docs
-
-- [Design and audio style](docs/STYLE_GUIDE.md)
-- [Data, contribution estimates and playback](docs/DATA_AND_MAPPING_SPEC.md)
-- [First public release record](docs/project/tickets/T-006-publish-and-smoke-test.md#release-record-on-2026-12-02) and [project roadmap](docs/project/README.md)
-
-## License
-
-GitPulse is released under the [MIT License](LICENSE).
+GitPulse code and documentation are open source under the [MIT License](LICENSE). Repository skills carry their own license metadata.

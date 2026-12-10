@@ -1,6 +1,6 @@
 # Security policy
 
-The supported release is the current GitHub Pages preview built from `main`.
+The supported release is the current [GitHub Pages deployment](https://plumbjam.github.io/GitPulse/) built from `main` and its configured calendar Worker.
 
 Use **Report a vulnerability** in [GitHub Security Advisories](https://github.com/plumbjam/GitPulse/security/advisories) when private reporting is available. Include the affected version or commit, impact and steps to reproduce with synthetic data. Keep credentials, tokens and private account data out of the report.
 
