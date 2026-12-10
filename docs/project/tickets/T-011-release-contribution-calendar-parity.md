@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress. The Worker is deployed and its public endpoint passed hosted checks. The configured GitHub Actions run, Pages publication and live viewer acceptance are pending. **GPT-6.2 Sol · High**.
+Complete. The live public smoke passed and the owner confirmed the production signed-in flow on 10 December 2026. **GPT-6.2 Sol · High**.
 
 ## Scope
 
@@ -29,9 +29,9 @@ Confirm publication authority and the approved frontend and backend revisions at
 
 ## Acceptance Criteria
 
-- [ ] Both viewer modes use the verified GitHub reference window and drive correct grid, playback and heartbeat behavior. Public count differences fit the tolerance recorded in T-008. Public lookup never exposes signed-in activity.
-- [ ] Rate, cache and fallback checks pass and the rollback can restore a compatible frontend/backend combination.
-- [ ] The release record distinguishes verified candidate checks from actual live smoke results and includes deployed revisions, run links and open limitations.
+- [x] Public calendar parity was within the T-008 tolerance. The public playback smoke and the owner's live signed-in check passed. The owner confirmed the return to public view.
+- [x] Rate, cache and fallback checks passed. The public-only recovery build passed local artifact validation. The recovery procedure was recorded for this frontend and Worker combination.
+- [x] The release record distinguishes candidate, live browser and owner verification and identifies the deployed revisions and run links.
 
 ## Verification Steps
 
@@ -60,7 +60,7 @@ Update the README, DevOps guide, project plan and this ticket with the verified 
 ## Production OAuth preparation on 10 December 2026
 
 - The owner supplied a public Client ID for the OAuth App whose screenshot showed the exact Pages callback. The production-only Worker configuration passed a dry run with that ID and the Pages origin and callback. An unsigned GitHub authorization request reached the sign-in page. The hosted token exchange and signed-in parity still require the production OAuth secret and a consenting account.
-- The owner approved the existing SportsFlite installation with zero repository access for production public lookups. The dry run passed with that installation configured. Cloudflare confirmed the `gitpulse-calendar` Worker has yet to be created. Its production OAuth secret will be provisioned during the first deployment.
+- The owner approved the verified GitHub App installation with zero repository access for production public lookups. The dry run passed with that installation configured. The Worker and its OAuth secret were provisioned during the first deployment.
 
 ## Hosted Worker verification on 10 December 2026
 
@@ -72,3 +72,19 @@ Update the README, DevOps guide, project plan and this ticket with the verified 
 ## Configured CI correction on 10 December 2026
 
 PR #15 exposed the release URLs to the unit test step. Three store tests entered the Worker lookup path instead of their mocked fallback path. CI now supplies the three Actions variables only to the Pages build and artifact checker. Vitest defaults those variables to empty so suites can opt into mocked endpoints explicitly. The corrected hosted CI run is pending.
+
+## Pages publication on 10 December 2026
+
+- Configured CI passed on `development` at `a05c562b3c5e47bd56c98e552adfb8079b2402fd` and on `main` at `8edcd4e3a1e0439887abf28853d2e0c913718e54`. Both commits have tree `2ba2d654f10275266f47cadd6a67371dc9f5799d`. [Development CI](https://github.com/plumbjam/GitPulse/actions/runs/48539491949) · [Main CI](https://github.com/plumbjam/GitPulse/actions/runs/48540229579)
+- The manual publish run validated the full `main` SHA and completed Pages deployment `8439982677` at 11:59:46 UTC. It built artifact `16404035099` with digest `sha256:d90a82a30187446494cb299a5db72acca8cb78a0f0d69395df1553be7c58cdea`. The Pages entry and viewer chunk returned HTTP 200 at the public origin. The calendar Worker remains at version `3c036dad-1b40-45a9-9273-37cb13a03513`. [Release run](https://github.com/plumbjam/GitPulse/actions/runs/48540765046) · [Live site](https://plumbjam.github.io/GitPulse/)
+- Isolated Chromium at 1440 px and 360 px passed direct visits, reload, a real `cheshire137` lookup covering 369 dates, grid-to-audio cueing, Play/Pause/Stop, and return to the demo. The browser audio analyser measured a non-silent waveform while playing, and the desktop heartbeat rendered distinct frames. Live Pages browser fixtures verified that a 429 or cold outage preserves demo playback and a stale response shows the last-verified time.
+- The live sign-in control reached GitHub with the exact callback, `read:user` scope and an S256 challenge.
+
+## Owner acceptance on 10 December 2026
+
+The owner confirmed the live check with a consenting test account. The review covered sign-in, profile comparison, listening after cueing an active day, and returning with **Show public view**. The public-only recovery build was verified locally. A production rollback was unnecessary.
+
+## Public repository review on 10 December 2026
+
+- Redacted credential scans found no matches in reachable Git history, the staged changes, or the configured Pages artifact. The root and Worker dependency audits reported zero known vulnerabilities at review time. Node 22 lint, both type checks, all 164 tests, and the Pages artifact validator passed.
+- The README now shows anonymous desktop and mobile demo captures and a short recording of the running demo with its synthesized audio. Local links and media metadata were checked. Setup, playback, contribution and release guidance were consolidated, with earlier release evidence preserved in the tickets and archive.

@@ -45,7 +45,7 @@ E3 estimate — repository-level, medium risk, high confidence. The first check 
 
 ### Recovery record on 2026-12-02
 
-- Worktree at `D:/Projects/GitPulse-release` on `release/recover-baseline`. The staged merge has GitHub `main` at `fca320b9bacdffd62c97403a9f96ff21aeba3f6d` as its first parent and the working app at `45359d69271705a5ccaab5904ad5dee2a69b2689` as its second.
+- The staged merge on `release/recover-baseline` has GitHub `main` at `fca320b9bacdffd62c97403a9f96ff21aeba3f6d` as its first parent and the working app at `45359d69271705a5ccaab5904ad5dee2a69b2689` as its second.
 - The candidate matches the working app for all non-documentation paths. The reviewed documents and archive moves were transferred separately.
 - Local CI passed under Node `22.23.5` and npm `10.9.9`. Both lockfile installs, lint, formatting, frontend and Worker typechecks, all 140 tests, and the production build passed. The build still warns about the large JavaScript chunk and older Browserslist data.
 - The local merge commit is verified. T-002 covers the dependency and history review before pushing the release branch.
